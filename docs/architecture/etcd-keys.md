@@ -44,7 +44,9 @@ cannot write `nodes/`, so it cannot forge heartbeats (`ControlPlaneIT`).
   "tenantId": "acme",
   "updatedAt": "2026-11-18T10:00:00Z",
   "updatedBy": "user:alice",
-  "spec": { "...": "object body" }
+  "spec": {
+    "...": "object body"
+  }
 }
 ```
 

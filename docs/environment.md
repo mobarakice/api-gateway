@@ -4,44 +4,44 @@ Inspected 2026-11-18 on the development host. Re-run the commands at the bottom 
 
 ## Host
 
-| Item | Value |
-|---|---|
-| Machine | macOS 26.6.2 (Darwin 25.6.0), Apple Silicon arm64, 8 CPU, 16 GB RAM |
-| Role | **Development host only.** It is not the reference benchmark host. |
-| Docker | Engine 29.8.1, Linux VM arm64, 8 CPU, ~11.7 GB allotted |
+| Item       | Value                                                                                   |
+|------------|-----------------------------------------------------------------------------------------|
+| Machine    | macOS 26.6.2 (Darwin 25.6.0), Apple Silicon arm64, 8 CPU, 16 GB RAM                     |
+| Role       | **Development host only.** It is not the reference benchmark host.                      |
+| Docker     | Engine 29.8.1, Linux VM arm64, 8 CPU, ~11.7 GB allotted                                 |
 | Kubernetes | `kubectl` v1.32.3 client (built-in Kustomize v5.5.0); **no cluster context configured** |
-| Network | Maven Central and npm registries reachable |
+| Network    | Maven Central and npm registries reachable                                              |
 
 ## Toolchain
 
-| Tool | Found | Use |
-|---|---|---|
-| JDK (default on PATH) | OpenJDK 25.0.2+10 | Not used by the build; Gradle toolchains select GraalVM |
-| GraalVM | Oracle GraalVM **25.0.4+7.1** at `~/Library/Java/JavaVirtualMachines/graalvm-jdk-25.0.4+7.1` (installed 2026-11-18, checksum verified, quarantine attribute removed). 25+37.1 is still present but no longer selected. Not on PATH | Build toolchain for JVM and native, auto-detected by Gradle (`vendor = ORACLE`, `nativeImageCapable`) |
-| Gradle | 9.7.0 (system) | Only to generate the wrapper; always `./gradlew` afterwards |
-| Node.js / pnpm | v22.13.0 / 10.2.1 | Admin console |
-| git | 2.54.0 | Repository initialised locally on `main`, no remote |
-| etcdctl | not installed | Run from the official etcd image (`docker run --rm gcr.io/etcd-development/etcd:<ver> etcdctl ...`) |
-| kustomize | not installed standalone | `kubectl kustomize` (v5.5.0) |
-| kubeconform | not installed | `ghcr.io/yannh/kubeconform` container |
-| k6 / wrk2 | not installed | `grafana/k6` container; wrk2 built in a container if needed |
+| Tool                  | Found                                                                                                                                                                                                                              | Use                                                                                                   |
+|-----------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| JDK (default on PATH) | OpenJDK 25.0.2+10                                                                                                                                                                                                                  | Not used by the build; Gradle toolchains select GraalVM                                               |
+| GraalVM               | Oracle GraalVM **25.0.4+7.1** at `~/Library/Java/JavaVirtualMachines/graalvm-jdk-25.0.4+7.1` (installed 2026-11-18, checksum verified, quarantine attribute removed). 25+37.1 is still present but no longer selected. Not on PATH | Build toolchain for JVM and native, auto-detected by Gradle (`vendor = ORACLE`, `nativeImageCapable`) |
+| Gradle                | 9.7.0 (system)                                                                                                                                                                                                                     | Only to generate the wrapper; always `./gradlew` afterwards                                           |
+| Node.js / pnpm        | v22.13.0 / 10.2.1                                                                                                                                                                                                                  | Admin console                                                                                         |
+| git                   | 2.54.0                                                                                                                                                                                                                             | Repository initialised locally on `main`, no remote                                                   |
+| etcdctl               | not installed                                                                                                                                                                                                                      | Run from the official etcd image (`docker run --rm gcr.io/etcd-development/etcd:<ver> etcdctl ...`)   |
+| kustomize             | not installed standalone                                                                                                                                                                                                           | `kubectl kustomize` (v5.5.0)                                                                          |
+| kubeconform           | not installed                                                                                                                                                                                                                      | `ghcr.io/yannh/kubeconform` container                                                                 |
+| k6 / wrk2             | not installed                                                                                                                                                                                                                      | `grafana/k6` container; wrk2 built in a container if needed                                           |
 
 ## Spec "Environment and targets" table — resolved values
 
-| Item | Value used | Source |
-|---|---|---|
-| Reference gateway host | 2 vCPU, 4 GB RAM (Linux x86_64 assumed) | Requester |
-| Load generator host | Separate host, same network, >= gateway vCPU | Default |
-| Upstream | Minimal native HTTP echo server on a third host, ~0 ms service time | Default |
-| etcd | Dedicated 3-node cluster, latest stable 3.x, TLS + auth, SSD | Default |
-| Target throughput | 100K RPS on the reference host, full pipeline minus TLS | Default |
-| Gateway-added latency | p50 <= 0.5 ms, p99 <= 2 ms, p99.9 <= 5 ms at 70 % of max sustainable RPS | Default |
-| Config propagation | <= 2 s p99, committed change live on all gateways | Default |
-| Native cold start | <= 100 ms to serving with an LKG snapshot | Default |
-| Idle RSS (native) | <= 64 MB | Default |
-| GraalVM distribution | Oracle GraalVM (G1 + PGO available) | Default; installed |
-| Admin console stack | React + TypeScript + Vite, pnpm | Default |
-| Kubernetes target | Any CNCF-conformant cluster >= 1.30 | Default |
+| Item                   | Value used                                                               | Source             |
+|------------------------|--------------------------------------------------------------------------|--------------------|
+| Reference gateway host | 2 vCPU, 4 GB RAM (Linux x86_64 assumed)                                  | Requester          |
+| Load generator host    | Separate host, same network, >= gateway vCPU                             | Default            |
+| Upstream               | Minimal native HTTP echo server on a third host, ~0 ms service time      | Default            |
+| etcd                   | Dedicated 3-node cluster, latest stable 3.x, TLS + auth, SSD             | Default            |
+| Target throughput      | 100K RPS on the reference host, full pipeline minus TLS                  | Default            |
+| Gateway-added latency  | p50 <= 0.5 ms, p99 <= 2 ms, p99.9 <= 5 ms at 70 % of max sustainable RPS | Default            |
+| Config propagation     | <= 2 s p99, committed change live on all gateways                        | Default            |
+| Native cold start      | <= 100 ms to serving with an LKG snapshot                                | Default            |
+| Idle RSS (native)      | <= 64 MB                                                                 | Default            |
+| GraalVM distribution   | Oracle GraalVM (G1 + PGO available)                                      | Default; installed |
+| Admin console stack    | React + TypeScript + Vite, pnpm                                          | Default            |
+| Kubernetes target      | Any CNCF-conformant cluster >= 1.30                                      | Default            |
 
 ## Found during M1
 

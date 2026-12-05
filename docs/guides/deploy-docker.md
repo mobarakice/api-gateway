@@ -21,12 +21,12 @@ When the stack is running, continue with the [user guide](user-guide.md).
 
 ## 2. Images
 
-| Image | Dockerfile | Notes |
-|---|---|---|
-| `apigw/gateway` | `deployment/docker/gateway.native.Dockerfile` | Native binary on distroless, uid 10001 |
-| `apigw/control-plane` | `deployment/docker/control-plane.native.Dockerfile` | Same base |
-| `apigw/admin-console` | `admin-console/Dockerfile` | static-web-server, static files only |
-| `apigw/etcd-tools` | `deployment/docker/etcd-tools/Dockerfile` | etcdctl/etcdutl + rclone, for backup/restore |
+| Image                 | Dockerfile                                          | Notes                                        |
+|-----------------------|-----------------------------------------------------|----------------------------------------------|
+| `apigw/gateway`       | `deployment/docker/gateway.native.Dockerfile`       | Native binary on distroless, uid 10001       |
+| `apigw/control-plane` | `deployment/docker/control-plane.native.Dockerfile` | Same base                                    |
+| `apigw/admin-console` | `admin-console/Dockerfile`                          | static-web-server, static files only         |
+| `apigw/etcd-tools`    | `deployment/docker/etcd-tools/Dockerfile`           | etcdctl/etcdutl + rclone, for backup/restore |
 
 Compose builds these images for you. To build them yourself, run from the repository root:
 
@@ -72,11 +72,11 @@ docker compose -f deployment/docker/compose.yml -f deployment/docker/compose.jvm
 The one-shot `init` service writes everything secret into `deployment/docker/.local/`. That directory is
 git-ignored and nothing in it is committed.
 
-| Path | Content |
-|---|---|
-| `.local/certs/ca.pem` | Development CA. It signs the etcd, Admin API and Keycloak certificates |
-| `.local/secrets/` | etcd passwords for the `gateway` and `control-plane` users, the Redis password, the Grafana admin password |
-| `.local/e2e/users.json` | Passwords of the four Keycloak users (`viewer`, `editor`, `publisher`, `admin`) |
+| Path                    | Content                                                                                                    |
+|-------------------------|------------------------------------------------------------------------------------------------------------|
+| `.local/certs/ca.pem`   | Development CA. It signs the etcd, Admin API and Keycloak certificates                                     |
+| `.local/secrets/`       | etcd passwords for the `gateway` and `control-plane` users, the Redis password, the Grafana admin password |
+| `.local/e2e/users.json` | Passwords of the four Keycloak users (`viewer`, `editor`, `publisher`, `admin`)                            |
 
 Next, `etcd-auth` creates the etcd users and roles. The gateway gets read-only config access and can write only
 its own `nodes/` heartbeat. Only then do the gateways and the control plane start.
@@ -85,15 +85,15 @@ its own `nodes/` heartbeat. Only then do the gateways and the control plane star
 
 Every port is bound to `127.0.0.1`.
 
-| URL | Service |
-|---|---|
-| http://localhost:8280 | Admin console |
-| http://localhost:8080, http://localhost:8081 | gateway-1, gateway-2 (traffic) |
-| https://localhost:9443 | Admin API (`/admin/v1`) |
-| https://localhost:8543 | Keycloak (realm `gateway`) |
-| http://localhost:3000 | Grafana (`admin` / `.local/secrets/grafana-admin`) |
-| http://localhost:9090 | Prometheus |
-| http://localhost:16686 | Jaeger |
+| URL                                          | Service                                            |
+|----------------------------------------------|----------------------------------------------------|
+| http://localhost:8280                        | Admin console                                      |
+| http://localhost:8080, http://localhost:8081 | gateway-1, gateway-2 (traffic)                     |
+| https://localhost:9443                       | Admin API (`/admin/v1`)                            |
+| https://localhost:8543                       | Keycloak (realm `gateway`)                         |
+| http://localhost:3000                        | Grafana (`admin` / `.local/secrets/grafana-admin`) |
+| http://localhost:9090                        | Prometheus                                         |
+| http://localhost:16686                       | Jaeger                                             |
 
 Your browser will warn about the dev CA on 9443 and 8543. You can import `.local/certs/ca.pem` into your
 browser or OS trust store, or open both URLs once and accept the warning. If you skip this, the console cannot
@@ -158,9 +158,9 @@ docker run -d --name gateway --read-only --tmpfs /tmp --cap-drop ALL \
 - Keep the status port (`GW_STATUS_PORT`, 9901) internal. Use `/readyz` for load-balancer health checks and
   scrape `/metrics` from Prometheus.
 - Optional settings:
-  - `GW_REDIS_URL`, `GW_REDIS_USER` and `GW_REDIS_PASSWORD_FILE`: Redis for global rate limits and the L2 cache.
-  - `GW_TLS_CERT` and `GW_TLS_KEY`: a TLS listener on 8443.
-  - `GW_TRACING_ENDPOINT`: an OTLP collector.
+    - `GW_REDIS_URL`, `GW_REDIS_USER` and `GW_REDIS_PASSWORD_FILE`: Redis for global rate limits and the L2 cache.
+    - `GW_TLS_CERT` and `GW_TLS_KEY`: a TLS listener on 8443.
+    - `GW_TRACING_ENDPOINT`: an OTLP collector.
 - Stopping: SIGTERM drains for `GW_SHUTDOWN_GRACE_SECONDS` (default 20 s). Give the container a stop timeout
   longer than that, for example `docker stop -t 30`.
 
@@ -171,9 +171,9 @@ Variables: [control plane → Environment](../operations/control-plane.md#enviro
 - etcd credentials for the `control-plane` role
 - an HTTPS certificate (`CP_TLS_CERT`, `CP_TLS_KEY`)
 - your IdP:
-  - `CP_OIDC_ISSUER` and `CP_OIDC_AUDIENCE`;
-  - exactly one of `CP_OIDC_DISCOVERY`, `CP_OIDC_JWKS_URI` or `CP_OIDC_JWKS_FILE`;
-  - `CP_OIDC_ROLES_CLAIM` if your IdP uses a different claim name.
+    - `CP_OIDC_ISSUER` and `CP_OIDC_AUDIENCE`;
+    - exactly one of `CP_OIDC_DISCOVERY`, `CP_OIDC_JWKS_URI` or `CP_OIDC_JWKS_FILE`;
+    - `CP_OIDC_ROLES_CLAIM` if your IdP uses a different claim name.
 - `CP_CORS_ORIGINS` set to the console origin.
 - `CP_AUDIT_FILE` on a persistent volume, if you want an audit trail on disk.
 
@@ -186,7 +186,8 @@ The console image serves static files. Mount two files:
 - `/public/config.json`, with `apiBase` and the `oidc` authority, client ID and scope;
 - `sws.toml`, with the CSP `connect-src` set to exactly the Admin API origin and the IdP origin.
 
-How to set up the IdP client: [admin console → Configuration (production)](../operations/admin-console.md#configuration-production).
+How to set up the IdP
+client: [admin console → Configuration (production)](../operations/admin-console.md#configuration-production).
 
 ### etcd
 
@@ -203,7 +204,7 @@ Run a 3-member etcd cluster with TLS and auth, and start it with `--max-txn-ops=
 
 - [ ] Your own CA and certificates for etcd, the Admin API and the gateway TLS listener. Never use `.local/`.
 - [ ] A real IdP client. It must use authorization code with PKCE S256, issue tokens with
-      `aud` = `CP_OIDC_AUDIENCE`, and include a roles claim.
+  `aud` = `CP_OIDC_AUDIENCE`, and include a roles claim.
 - [ ] etcd: 3 members, auth enabled, both role users created, `--max-txn-ops` aligned with the control plane.
 - [ ] `settings.upstreamAllowCidrs` lists only the private ranges your upstreams actually use. Never use `0.0.0.0/0`.
 - [ ] Redis, if used, has a dedicated ACL user and a password file. Choose fail-open or fail-closed per plugin.
@@ -213,12 +214,12 @@ Run a 3-member etcd cluster with TLS and auth, and start it with `--max-txn-ops=
 
 ## 6. Troubleshooting
 
-| Symptom | Likely cause | What to do |
-|---|---|---|
-| Gateway answers 503 on every path | No config published yet | Publish a change set. `/configz` `state` shows `NO_CONFIG` |
-| Console shows a network error after sign-in | The browser does not trust the dev CA for `:9443` | Open https://localhost:9443/admin/v1/health once and accept the warning, or trust `ca.pem` |
-| Admin API returns 401 | Token expired (the dev realm issues 5-minute tokens) or wrong audience | Sign in again. In production, check `aud` and `CP_OIDC_ISSUER` |
-| Admin API returns 403 | Your role is too low (for example, an editor trying to publish) | See the role table in the [user guide](user-guide.md#2-sign-in) |
-| Gateway logs `etcd` auth errors | A password file changed without a restart, or the etcd user is missing | Re-run `etcd-auth` (`docker compose up etcd-auth`) or fix the secret, then restart the gateway |
+| Symptom                                     | Likely cause                                                                                   | What to do                                                                                                    |
+|---------------------------------------------|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| Gateway answers 503 on every path           | No config published yet                                                                        | Publish a change set. `/configz` `state` shows `NO_CONFIG`                                                    |
+| Console shows a network error after sign-in | The browser does not trust the dev CA for `:9443`                                              | Open https://localhost:9443/admin/v1/health once and accept the warning, or trust `ca.pem`                    |
+| Admin API returns 401                       | Token expired (the dev realm issues 5-minute tokens) or wrong audience                         | Sign in again. In production, check `aud` and `CP_OIDC_ISSUER`                                                |
+| Admin API returns 403                       | Your role is too low (for example, an editor trying to publish)                                | See the role table in the [user guide](user-guide.md#2-sign-in)                                               |
+| Gateway logs `etcd` auth errors             | A password file changed without a restart, or the etcd user is missing                         | Re-run `etcd-auth` (`docker compose up etcd-auth`) or fix the secret, then restart the gateway                |
 | `config change rejected` / `INVALID_CONFIG` | A published change could not be compiled on that gateway (for example, a missing `secretFile`) | The gateway keeps serving its previous config. Check **Gateways** in the console and `GET /admin/v1/gateways` |
-| Gateway is slow to stop | Long-lived streams draining | Expected, up to `GW_SHUTDOWN_GRACE_SECONDS` |
+| Gateway is slow to stop                     | Long-lived streams draining                                                                    | Expected, up to `GW_SHUTDOWN_GRACE_SECONDS`                                                                   |
