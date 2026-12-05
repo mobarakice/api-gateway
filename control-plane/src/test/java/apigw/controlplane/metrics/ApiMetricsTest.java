@@ -14,6 +14,8 @@ class ApiMetricsTest {
         assertThat(ApiMetrics.endpoint("/admin/v1/history/12/rollback")).isEqualTo("history.rollback");
         assertThat(ApiMetrics.endpoint("/admin/v1/plugins/jwt/schema")).isEqualTo("plugins.schema");
         assertThat(ApiMetrics.endpoint("/ready")).isEqualTo("ready");
+        assertThat(ApiMetrics.endpoint("/admin/v1/auth/login")).isEqualTo("auth.login");
+        assertThat(ApiMetrics.endpoint("/admin/v1/auth/logout")).isEqualTo("auth.logout");
         // Unknown or hostile paths never become label values.
         assertThat(ApiMetrics.endpoint("/admin/v1/<script>/x")).isEqualTo("other");
         assertThat(ApiMetrics.endpoint("/admin/v1/routes/x/" + "a".repeat(500))).isEqualTo("routes");

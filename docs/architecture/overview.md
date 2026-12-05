@@ -162,3 +162,4 @@ JVM vs native report) is not started.
 | [0022](../adr/0022-admin-console.md) | Admin console: stack, sign-in, schema forms, CSP, local stack | Accepted |
 | [0023](../adr/0023-in-house-metrics-and-tracing.md) | In-house metrics registry and W3C/OTLP tracing | Accepted |
 | [0024](../adr/0024-etcd-on-kubernetes.md) | etcd on Kubernetes: a dedicated StatefulSet, operated by Jobs | Accepted |
+| [0025](../adr/0025-local-admin-login.md) | Local admin login without an identity provider | Accepted |

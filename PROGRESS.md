@@ -689,6 +689,39 @@ Not in M9:
 - Threat model extended to the control plane and console; risk register sorted, R11 updated.
 - No paths referenced from alert rules, manifests or code changed.
 
+## Local admin login without an IdP (2026-12-06, ADR 0025; macOS arm64, Oracle GraalVM 25.0.4, etcd v3.7.3)
+
+Built:
+- **Control plane:** OIDC is optional. Any `CP_OIDC_*` → OIDC as before; otherwise `CP_LOCAL_USERS_FILE`
+  (`username:role:pbkdf2-sha256$…`, JDK PBKDF2, 600k iterations) → `POST /auth/login` / `POST /auth/logout`,
+  opaque `gws_` tokens, absolute 60-min sessions (`CP_LOCAL_SESSION_MINUTES`) stored as
+  `sessions/{sha256(token)}` on etcd leases (shared by replicas). Hashing on a 2-thread worker pool; dummy hash
+  for unknown users; per user+IP and per-IP throttling (429 + `retry-after`); users file reloaded every 30 s;
+  role re-resolved per request; `session.login`/`session.logout` audited. `control-plane hash-password`.
+  Neither mode set → startup error. `auth.login`/`auth.logout` metric endpoints.
+- **etcd:** control-plane role `readwrite` on `sessions/` (`init.sh`, `etcd-ops.sh` incl. upgrade of an
+  already-bootstrapped cluster, `EtcdTestCluster`). No schema-version change.
+- **Console:** `config.json` without `oidc` → password form (`LocalAuthProvider`, `LocalSignIn`); token in memory
+  only; warning banner 5 min before expiry; sign-out revokes the session.
+- **Local stack:** `compose.local-auth.yml`; init generates `.local/secrets/admin-users` (same 4 users/passwords as
+  Keycloak, OpenSSL PBKDF2 — cross-checked against Python `hashlib`).
+- **Docs:** ADR 0025; control-plane, admin-console, etcd-keys, OpenAPI, threat model, observability catalogue,
+  user/deploy guides (incl. Kubernetes patch for local mode), CLAUDE.md.
+
+Checks (all run, all green):
+- `./gradlew build` (Checkstyle, SpotBugs, OSV scan); control-plane unit tests 58/58 (new: `PasswordHashTest`,
+  `UsersFileTest`, `LoginLimiterTest`, `LocalAuthTest`, `CpConfigTest`, `HashPasswordCommandTest`,
+  `AdminApiLocalLoginTest`).
+- `:control-plane:nativeCompile` + `:control-plane:nativeTest`: green.
+- `integrationTest` and `nativeIntegrationTest`: `ControlPlaneLocalLoginIT` 4/4 (sessions shared by two replicas,
+  hashed on a lease, logout, real lease expiry, throttling, no secrets in logs/audit), `ControlPlaneIT` 7/7
+  (incl. `sessions/` role grants), `SecurityIT` 1/1 — on the JVM and native binaries.
+- Console: `pnpm lint`, `pnpm typecheck`, `pnpm test` 29/29.
+- Compose (native images) with `compose.local-auth.yml`: curl login/me/logout; `pnpm e2e` local-login 3/3 (axe
+  clean). Back on the default stack: `console.spec.ts` 8/8 (OIDC unchanged).
+- `deployment/kubernetes/validate.sh`: all overlays valid. Not run: a kind rehearsal of local mode (docs-only
+  patch; manifests unchanged).
+
 ## Known blockers
 
 - BLOCKED: reference benchmark host. The spec's reference host (2 vCPU / 4 GB, Linux) and a separate

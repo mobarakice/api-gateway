@@ -16,7 +16,8 @@ and placement. The etcd design is in [ADR 0024](../adr/0024-etcd-on-kubernetes.m
     - Prometheus Operator, for the `components/monitoring` PodMonitors and PrometheusRule;
     - prometheus-adapter, for the RPS-based HPA metric.
 - S3-compatible object storage for the etcd backup CronJob.
-- An OIDC identity provider for Admin API and console sign-in.
+- An OIDC identity provider for Admin API and console sign-in, or a users file for local sign-in without one
+  ([3.4](#34-sign-in-without-an-identity-provider)).
 - A container registry that your cluster can pull from.
 
 ## 2. Layout
@@ -145,6 +146,39 @@ in the overlay. The console's IdP client needs:
 
 Access tokens need `aud` = `CP_OIDC_AUDIENCE` and a roles claim. Details:
 [admin console → Configuration (production)](../operations/admin-console.md#configuration-production).
+
+### 3.4 Sign in without an identity provider
+
+The overlays assume OIDC. To use local users instead (ADR 0025):
+
+1. Create the users file ([format and `hash-password`](../operations/control-plane.md#local-users)) and a Secret:
+   `kubectl -n apigw-<env> create secret generic control-plane-users --from-file=admin-users=./admin-users`.
+2. In the `control-plane-env` ConfigMap, remove every `CP_OIDC_*` entry and add
+   `CP_LOCAL_USERS_FILE=/etc/control-plane/users/admin-users`.
+3. Patch the control-plane Deployment to mount the Secret read-only:
+
+   ```yaml
+   # overlays/<env>/patch-control-plane-users.yaml
+   apiVersion: apps/v1
+   kind: Deployment
+   metadata: {name: control-plane}
+   spec:
+     template:
+       spec:
+         volumes:
+           - name: users
+             secret: {secretName: control-plane-users, defaultMode: 0400}
+         containers:
+           - name: control-plane
+             volumeMounts:
+               - {name: users, mountPath: /etc/control-plane/users, readOnly: true}
+   ```
+
+4. Remove the `oidc` block from `overlays/<env>/config.json` and the IdP origin from the CSP in `sws.toml`.
+5. Upgrading an existing cluster: run the `etcd-ops bootstrap-auth` Job again so the control-plane role can
+   write `sessions/`.
+
+Password changes: update the Secret; replicas re-read the file within 30 s of the kubelet syncing it.
 
 ## 5. Day-2 operations
 

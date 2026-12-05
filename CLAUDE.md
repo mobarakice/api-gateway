@@ -20,7 +20,7 @@ if you change a command, module, or convention, update this file in the same com
 | `gateway-config/` | etcd HTTP/JSON client, config worker (`worker/`: sync, watch, LKG, heartbeat — ADR 0014), file source |
 | `gateway-observability/` | In-house metric registry + Prometheus text (`metrics/`), W3C trace context + OTLP/HTTP JSON exporter (`tracing/`), SLF4J JSON log provider (`logging/`) — ADR 0007, 0023. No Micrometer/OTel SDK. Gateway wiring in `gateway-app/.../telemetry/`; core SPI in `gateway-core/.../observe/` |
 | `gateway-app/` | `main`, wiring, Native Image metadata |
-| `control-plane/` | Admin API (Vert.x, `api/`), OIDC auth + roles (`auth/`), change sets, dry-run validation and single-txn publish/rollback (`changes/`, ADR 0020), audit (`audit/`, ADR 0021), etcd store (`store/`), migrations |
+| `control-plane/` | Admin API (Vert.x, `api/`), auth + roles (`auth/`: OIDC, or local users file + etcd sessions when no IdP is configured, ADR 0025), change sets, dry-run validation and single-txn publish/rollback (`changes/`, ADR 0020), audit (`audit/`, ADR 0021), etcd store (`store/`), migrations |
 | `test-support/` | Test-only helpers: throwaway PKI (`TestPki`), etcd Testcontainers cluster/node (`EtcdTestCluster`, `EtcdTestNode`) with TLS + auth + gateway and control-plane roles, fixed ports, kill/restart/pause; Redis node (`RedisTestNode`, ACL user, pause/resume). Never shipped |
 | `admin-console/` | React 19 + TypeScript (strict) + Vite console (pnpm; not a Gradle project; ADR 0022): `src/api` (client, TanStack Query hooks), `src/auth` (OIDC code + PKCE, memory-only tokens), `src/schema` (JSON Schema forms + `@cfworker/json-schema`), `src/forms`, `src/pages`; Playwright e2e in `e2e/` |
 | `integration-tests/`, `benchmarks/` | Testcontainers suites; JMH and load scenarios |
@@ -56,6 +56,8 @@ docker build -f deployment/docker/etcd-tools/Dockerfile -t apigw/etcd-tools:0.9.
 
 # Local stack: etcd, Redis, echo upstream, 2 gateways, control plane, Keycloak, console (native images)
 docker compose -f deployment/docker/compose.yml up -d --build   # console http://localhost:8280; users: docs/operations/admin-console.md
+# Password sign-in instead of Keycloak (ADR 0025): add -f deployment/docker/compose.local-auth.yml
+control-plane/build/native/nativeCompile/control-plane hash-password   # users-file hash for CP_LOCAL_USERS_FILE
 # JVM images instead: ./gradlew :gateway-app:installDist :control-plane:installDist, then
 #   docker compose -f deployment/docker/compose.yml -f deployment/docker/compose.jvm.yml up -d --build
 # Grafana http://localhost:3000 (admin / docker/.local/secrets/grafana-admin), Prometheus :9090, Jaeger :16686
@@ -111,7 +113,8 @@ For anything in the request path or config worker, also run the native build and
   The full reference is `docs/architecture/etcd-keys.md`; update it when keys change.
 - Values are JSON with `id`, `kind`, `schemaVersion`, `tenantId` (if scoped), `updatedAt`, `updatedBy`.
 - Control-plane keys: `changesets/{id}`, `history/head` (compared by every publish),
-  `history/entries/{seq}`, `audit/{micros}-{rand}`. The control-plane etcd role cannot write `nodes/`.
+  `history/entries/{seq}`, `audit/{micros}-{rand}`, and leased `sessions/{sha256(token)}` (local sign-in only).
+  The control-plane etcd role cannot write `nodes/`.
 - The control plane validates by running the gateway's own `EtcdSnapshotBuilder` + `SnapshotCompiler`
   with `ValidationOnly` services: a plugin factory must not read gateway-local files or fetch
   anything when `PluginContext.validationOnly()` is true.
@@ -120,6 +123,7 @@ For anything in the request path or config worker, also run the native build and
 - Key-schema changes need a versioned migration in `control-plane` and a bump of `meta/schema-version`.
 - Secrets: hash credentials; envelope-encrypt anything that must be recoverable. Never store plaintext.
   API keys: `credentials/{consumerId}/{id}` holds `keyId` + `sha256$salt$digest` (ADR 0015).
+  Admin passwords (local sign-in): `pbkdf2-sha256$iter$salt$hash` in `CP_LOCAL_USERS_FILE`, never in etcd (ADR 0025).
 - Upstream targets in private/loopback/metadata ranges are rejected unless covered by
   `settings.upstreamAllowCidrs` (ADR 0015). Test and dev configs on loopback must allow `127.0.0.0/8`.
 

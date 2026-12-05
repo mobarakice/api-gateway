@@ -20,9 +20,9 @@ public final class ApiMetrics implements Handler<HttpServerRequest> {
 
     private static final Set<String> COLLECTIONS = Set.of("me", "plugins", "routes", "services", "upstreams",
             "consumers", "plugin-configs", "global-plugins", "policies", "certificates", "settings", "changesets",
-            "history", "gateways", "audit");
+            "history", "gateways", "audit", "auth");
     private static final Set<String> ACTIONS = Set.of("publish", "rollback", "validate", "diff", "ops", "keys",
-            "schema", "credentials");
+            "schema", "credentials", "login", "logout");
     private static final String[] CLASSES = {"1xx", "2xx", "3xx", "4xx", "5xx"};
 
     private final MetricRegistry registry;

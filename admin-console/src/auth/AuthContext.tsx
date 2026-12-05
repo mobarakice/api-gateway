@@ -2,17 +2,19 @@ import type { User, UserManager } from 'oidc-client-ts';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { returnTo } from './session';
 
+/** What the rest of the console needs from sign-in, whichever method is configured. */
 export interface Auth {
-  user: User | null;
-  /** The current access token (memory only). */
+  /** The current bearer token (memory only). */
   token: () => string | undefined;
-  signIn: () => Promise<void>;
   signOut: () => Promise<void>;
   /** Called on 401: drop the session and show the sign-in screen. */
   expire: () => void;
 }
 
-const Ctx = createContext<Auth | null>(null);
+export const AuthContext = createContext<Auth | null>(null);
+
+/** OIDC only: start the authorization code flow. */
+const OidcSignInContext = createContext<(() => Promise<void>) | null>(null);
 
 /**
  * Marks that this tab signed in (no token, just "1"), so a reload goes straight back through the
@@ -34,16 +36,25 @@ function flag(on?: boolean): boolean {
 }
 
 export function useAuth(): Auth {
-  const a = useContext(Ctx);
+  const a = useContext(AuthContext);
   if (a === null) {
-    throw new Error('useAuth outside AuthProvider');
+    throw new Error('useAuth outside an auth provider');
   }
   return a;
 }
 
+export function useOidcSignIn(): () => Promise<void> {
+  const s = useContext(OidcSignInContext);
+  if (s === null) {
+    throw new Error('useOidcSignIn outside OidcAuthProvider');
+  }
+  return s;
+}
+
 type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'error'; message: string };
 
-export function AuthProvider(props: { manager: UserManager; children: ReactNode; signedOut: ReactNode }) {
+/** Sign-in through an OIDC identity provider (authorization code + PKCE). */
+export function OidcAuthProvider(props: { manager: UserManager; children: ReactNode; signedOut: ReactNode }) {
   const { manager } = props;
   const [user, setUserState] = useState<User | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
@@ -130,15 +141,17 @@ export function AuthProvider(props: { manager: UserManager; children: ReactNode;
 
   const token = useCallback(() => userRef.current?.access_token, []);
 
-  const value = useMemo<Auth>(() => ({ user, token, signIn, signOut, expire }), [user, token, signIn, signOut, expire]);
+  const value = useMemo<Auth>(() => ({ token, signOut, expire }), [token, signOut, expire]);
 
   if (phase.kind === 'loading') {
     return <p className="splash" role="status">Signing in…</p>;
   }
   return (
-    <Ctx.Provider value={value}>
-      {phase.kind === 'error' && <p className="alert alert-error" role="alert">Sign-in failed: {phase.message}</p>}
-      {user ? props.children : props.signedOut}
-    </Ctx.Provider>
+    <AuthContext.Provider value={value}>
+      <OidcSignInContext.Provider value={signIn}>
+        {phase.kind === 'error' && <p className="alert alert-error" role="alert">Sign-in failed: {phase.message}</p>}
+        {user ? props.children : props.signedOut}
+      </OidcSignInContext.Provider>
+    </AuthContext.Provider>
   );
 }

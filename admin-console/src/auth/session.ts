@@ -1,5 +1,5 @@
 import { InMemoryWebStorage, UserManager, WebStorageStateStore, type User } from 'oidc-client-ts';
-import type { RuntimeConfig } from '../config';
+import type { OidcConfig } from '../config';
 
 /**
  * OIDC authorization code + PKCE (S256). Tokens live in memory only: the user store is an
@@ -7,11 +7,11 @@ import type { RuntimeConfig } from '../config';
  * Only the transient sign-in state (state + PKCE verifier, no tokens) uses sessionStorage, because
  * it must survive the redirect to the IdP and back.
  */
-export function createUserManager(cfg: RuntimeConfig, origin: string): UserManager {
+export function createUserManager(cfg: OidcConfig, origin: string): UserManager {
   return new UserManager({
-    authority: cfg.oidc.authority,
-    client_id: cfg.oidc.clientId,
-    scope: cfg.oidc.scope,
+    authority: cfg.authority,
+    client_id: cfg.clientId,
+    scope: cfg.scope,
     redirect_uri: `${origin}/callback`,
     post_logout_redirect_uri: `${origin}/`,
     response_type: 'code',

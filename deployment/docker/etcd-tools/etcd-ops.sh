@@ -38,7 +38,9 @@ bootstrap_auth() {
   case "$ETCD_PREFIX" in /gw/*/) ;; *) die "ETCD_PREFIX must look like /gw/<env>/" ;; esac
   wait_healthy
   if root_ctl auth status 2>/dev/null | grep -q 'Authentication Status: true'; then
-    log "auth already enabled; nothing to do"
+    # Grants added after the first release (idempotent): sessions/ for local admin login (ADR 0025).
+    root_ctl role grant-permission control-plane --prefix=true readwrite "${ETCD_PREFIX}sessions/" >/dev/null
+    log "auth already enabled; control-plane grants up to date"
     return
   fi
   # Re-runnable until auth is enabled: "already exists" errors are expected on a retry.
@@ -52,7 +54,7 @@ bootstrap_auth() {
   ctl role add control-plane >/dev/null 2>&1 || true
   ctl role grant-permission control-plane --prefix=true read "$ETCD_PREFIX" >/dev/null
   for sub in meta/ routes/ services/ upstreams/ global-plugins/ consumers/ credentials/ plugin-configs/ policies/ \
-      certificates/ changesets/ history/ audit/; do
+      certificates/ changesets/ history/ audit/ sessions/; do
     ctl role grant-permission control-plane --prefix=true readwrite "$ETCD_PREFIX$sub" >/dev/null
   done
   ctl user add control-plane --new-user-password="$(cat "$ETCD_CONTROL_PLANE_PASSWORD_FILE")" >/dev/null 2>&1 || true

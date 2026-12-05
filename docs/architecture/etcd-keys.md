@@ -1,8 +1,8 @@
 # etcd key schema
 
 Prefix is configurable, one per environment: `/gw/{env}/`. Gateways watch the config prefixes
-only; `changesets/`, `history/` and `audit/` are control-plane-only and are excluded from the
-gateway's snapshot build.
+only; `changesets/`, `history/`, `audit/` and `sessions/` are control-plane-only and are excluded
+from the gateway's snapshot build.
 
 | Key | Written by | Watched by gateway | Notes |
 |---|---|---|---|
@@ -24,6 +24,7 @@ gateway's snapshot build.
 | `history/head` | control plane | no | `{seq, changeSetId, publishedAt}`; compared by every publish, so publishes serialise. Its `mod_revision` is the config revision `GET /admin/v1/gateways` compares heartbeats against |
 | `history/entries/{seq:012d}` | control plane | no | `{seq, changeSetId, title, publishedBy, publishedAt, rollbackOf?, ops[{key, action, before?, after?}]}`; last `CP_HISTORY_LIMIT` (100) kept |
 | `audit/{micros:016d}-{8 hex}` | control plane | no | successful mutations, written in the mutation's txn; last `CP_AUDIT_WINDOW` (1,000) kept (ADR 0021) |
+| `sessions/{sha256hex(token)}` | control plane (leased, TTL = session lifetime) | no | local admin sign-in only (ADR 0025): `{subject, createdAt, expiresAt, sourceIp}`. Keyed by the token's SHA-256, never the token. Deleted by etcd at expiry or by logout (lease revoke). Not versioned config: no `meta/schema-version` change |
 | `nodes/{gatewayId}` | gateway (leased, 15 s TTL) | no | heartbeat `{gatewayId, version, state, appliedRevision, source, configError?}` (not an envelope). The only gateway-writable key range — see note |
 
 **Note on `nodes/`:** invariant 4 says gateways have a read-only role on the config. The gateway role
@@ -31,7 +32,8 @@ is granted `readwrite` on `/gw/{env}/nodes/` only, and `read` on the config pref
 suite checks that the gateway role cannot write anything outside `nodes/`.
 
 **Control-plane role** (`control-plane` user in tests): `read` on the whole prefix (including
-`nodes/`), `readwrite` on each config subtree, `meta/`, `changesets/`, `history/` and `audit/`. It
+`nodes/`), `readwrite` on each config subtree, `meta/`, `changesets/`, `history/`, `audit/` and
+`sessions/`. It
 cannot write `nodes/`, so it cannot forge heartbeats (`ControlPlaneIT`).
 
 ## Value envelope

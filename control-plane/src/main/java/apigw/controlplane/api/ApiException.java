@@ -15,6 +15,7 @@ public final class ApiException extends RuntimeException {
     private final String title;
     private final transient List<ConfigError> errors;
     private final transient List<Conflict> conflicts;
+    private final long retryAfterSeconds;
 
     /** A key whose live {@code mod_revision} differs from what a change was based on. */
     public record Conflict(String key, long expectedRevision, long actualRevision) {
@@ -26,11 +27,27 @@ public final class ApiException extends RuntimeException {
 
     public ApiException(int status, String title, String detail, List<ConfigError> errors,
             List<Conflict> conflicts) {
+        this(status, title, detail, errors, conflicts, 0);
+    }
+
+    private ApiException(int status, String title, String detail, List<ConfigError> errors,
+            List<Conflict> conflicts, long retryAfterSeconds) {
         super(detail, null, false, false);
         this.status = status;
         this.title = title;
         this.errors = List.copyOf(errors);
         this.conflicts = List.copyOf(conflicts);
+        this.retryAfterSeconds = retryAfterSeconds;
+    }
+
+    /** 429 with a {@code retry-after} header. */
+    public static ApiException tooManyRequests(String detail, long retryAfterSeconds) {
+        return new ApiException(429, "Too many requests", detail, List.of(), List.of(), retryAfterSeconds);
+    }
+
+    /** 503 with a {@code retry-after} header. */
+    public static ApiException unavailable(String detail, long retryAfterSeconds) {
+        return new ApiException(503, "Service unavailable", detail, List.of(), List.of(), retryAfterSeconds);
     }
 
     public static ApiException invalid(List<ConfigError> errors) {
@@ -64,5 +81,10 @@ public final class ApiException extends RuntimeException {
 
     public List<Conflict> conflicts() {
         return conflicts;
+    }
+
+    /** Seconds for the {@code retry-after} header; 0 = default for the status. */
+    public long retryAfterSeconds() {
+        return retryAfterSeconds;
     }
 }

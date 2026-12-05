@@ -9,6 +9,11 @@ import apigw.controlplane.audit.AuditLog;
 import apigw.controlplane.audit.AuditSink;
 import apigw.controlplane.audit.FileAuditSink;
 import apigw.controlplane.auth.AdminAuth;
+import apigw.controlplane.auth.Authenticator;
+import apigw.controlplane.auth.EtcdSessionStore;
+import apigw.controlplane.auth.LocalAuth;
+import apigw.controlplane.auth.LoginLimiter;
+import apigw.controlplane.auth.UsersFile;
 import apigw.controlplane.changes.ChangeSets;
 import apigw.controlplane.changes.DryRun;
 import apigw.controlplane.changes.Publisher;
@@ -22,6 +27,7 @@ import apigw.plugins.jwt.OidcKeySources;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.VertxOptions;
+import io.vertx.core.WorkerExecutor;
 import io.vertx.core.http.HttpServer;
 import io.vertx.core.http.HttpServerOptions;
 import io.vertx.core.http.HttpVersion;
@@ -45,19 +51,36 @@ public final class ControlPlaneMain {
 
     private static final Logger LOG = LoggerFactory.getLogger(ControlPlaneMain.class);
     private static final long AUDIT_TRIM_MS = 60_000;
+    private static final long USERS_RELOAD_MS = 30_000;
     static final String VERSION = "0.9.0";
 
     private ControlPlaneMain() {
     }
 
     public static void main(String[] args) {
+        if (args.length > 0 && "hash-password".equals(args[0])) {
+            System.exit(HashPasswordCommand.run(java.util.Arrays.copyOfRange(args, 1, args.length), System.in,
+                    System.out, System.err, System.console()));
+            return;
+        }
         if (args.length > 0) {
-            System.err.println("usage: control-plane   (configured through CP_* environment variables)");
+            System.err.println("usage: control-plane                  (configured through CP_* environment variables)");
+            System.err.println("       control-plane hash-password [--stdin] [--iterations N]");
             System.exit(2);
         }
         CpConfig config;
         try {
             config = CpConfig.fromEnvironment(System.getenv());
+        } catch (IllegalArgumentException e) {
+            LOG.error("invalid startup configuration: {}", e.getMessage());
+            JsonLogging.flush(Duration.ofSeconds(2));
+            System.exit(2);
+            return;
+        }
+        Optional<UsersFile> users;
+        try {
+            users = config.auth() instanceof CpConfig.Local l ? Optional.of(new UsersFile(l.usersFile()))
+                    : Optional.empty();
         } catch (IllegalArgumentException e) {
             LOG.error("invalid startup configuration: {}", e.getMessage());
             JsonLogging.flush(Duration.ofSeconds(2));
@@ -86,7 +109,10 @@ public final class ControlPlaneMain {
             ChangeSets changeSets = new ChangeSets(config.prefix(), kv, audit, clock, config.limits());
             Publisher publisher = new Publisher(config.prefix(), kv, changeSets, audit, new DryRun(vertx, clock), clock,
                     config.limits());
-            AdminAuth auth = new AdminAuth(config.oidc(), keys(vertx, config), clock);
+            Authenticator auth = switch (config.auth()) {
+                case CpConfig.Oidc o -> new AdminAuth(o.settings(), keys(vertx, o), clock);
+                case CpConfig.Local l -> localAuth(vertx, etcd, config.prefix(), l, users.orElseThrow(), audit, clock);
+            };
             AtomicBoolean migrated = new AtomicBoolean();
             migrate(vertx, config.prefix(), kv, audit, migrated, 200);
             AdminApi api = new AdminApi(config.prefix(), kv, auth, changeSets, publisher, audit,
@@ -111,8 +137,9 @@ public final class ControlPlaneMain {
             return vertx.createHttpServer(o).requestHandler(new ApiMetrics(metrics, handler)).listen();
         }).onSuccess(s -> {
             server.set(s);
-            LOG.info("control plane listening port={} tls={} prefix={} startupMs={}", s.actualPort(),
+            LOG.info("control plane listening port={} tls={} prefix={} auth={} startupMs={}", s.actualPort(),
                     config.tlsCert().isPresent(), config.prefix(),
+                    config.auth() instanceof CpConfig.Oidc ? "oidc" : "local",
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
         }).onFailure(e -> {
             LOG.error("control plane failed to start: {}", e.toString());
@@ -188,12 +215,28 @@ public final class ControlPlaneMain {
         });
     }
 
-    private static AdminAuth.Keys keys(Vertx vertx, CpConfig config) {
+    /**
+     * Local users (ADR 0025): sessions in etcd, password checks on a two-thread worker pool, the users
+     * file re-read off the event loop every 30 s.
+     */
+    private static LocalAuth localAuth(Vertx vertx, EtcdHttpClient etcd, String prefix, CpConfig.Local l,
+            UsersFile users, AuditLog audit, Clock clock) {
+        WorkerExecutor hashing = vertx.createSharedWorkerExecutor("cp-password", 2);
+        vertx.setPeriodic(USERS_RELOAD_MS, id -> vertx.executeBlocking(users::reload, false)
+                .onFailure(e -> LOG.error("users file reload failed: {}", e.toString())));
+        LOG.warn("no identity provider configured: local admin sign-in from CP_LOCAL_USERS_FILE, sessions {} min",
+                l.sessionTtl().toMinutes());
+        return new LocalAuth(users, new EtcdSessionStore(etcd, prefix),
+                new LoginLimiter(l.maxFailures(), Duration.ofMinutes(15), clock, 10_000),
+                check -> hashing.executeBlocking(check, false), audit, clock, l.sessionTtl());
+    }
+
+    private static AdminAuth.Keys keys(Vertx vertx, CpConfig.Oidc config) {
         if (config.jwksFile().isPresent()) {
             return new FileKeys(config.jwksFile().get());
         }
         OidcKeySources.Source src = new OidcKeySources(vertx, Duration.ofSeconds(5)).source(new OidcKeySources.Spec(
-                config.discovery() ? config.oidc().issuer() : null, config.jwksUri().orElse(null), config.oidcCa(),
+                config.discovery() ? config.settings().issuer() : null, config.jwksUri().orElse(null), config.ca(),
                 Duration.ofMinutes(10), Duration.ofSeconds(30)));
         return new AdminAuth.Keys() {
             @Override

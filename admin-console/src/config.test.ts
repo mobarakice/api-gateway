@@ -6,8 +6,15 @@ const ok = { apiBase: 'https://cp.example.test/', oidc: { authority: 'https://id
 describe('parseConfig', () => {
   it('accepts https endpoints and defaults the scope', () => {
     expect(parseConfig(ok)).toEqual({ apiBase: 'https://cp.example.test',
-      oidc: { authority: 'https://idp.example.test/realms/x', clientId: 'c', scope: 'openid' } });
+      auth: { kind: 'oidc', authority: 'https://idp.example.test/realms/x', clientId: 'c', scope: 'openid' } });
     expect(parseConfig({ ...ok, apiBase: '' }).apiBase).toBe('');
+  });
+
+  it('uses local sign-in when there is no oidc block', () => {
+    expect(parseConfig({ apiBase: '' })).toEqual({ apiBase: '', auth: { kind: 'local' } });
+    expect(parseConfig({ apiBase: 'https://cp.example.test', oidc: null }).auth).toEqual({ kind: 'local' });
+    expect(() => parseConfig({ apiBase: 'http://cp.example.test' })).toThrow(/https/);
+    expect(() => parseConfig({ apiBase: '', oidc: 'yes' })).toThrow(/oidc/);
   });
 
   it('refuses plaintext or malformed endpoints and missing fields', () => {

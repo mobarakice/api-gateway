@@ -67,6 +67,13 @@ To run JVM images instead, build the distributions on the host first:
 docker compose -f deployment/docker/compose.yml -f deployment/docker/compose.jvm.yml up -d --build
 ```
 
+To sign in to the console with a username and password instead of Keycloak (ADR 0025), add the local-auth
+override. It can be combined with `compose.jvm.yml`:
+
+```bash
+docker compose -f deployment/docker/compose.yml -f deployment/docker/compose.local-auth.yml up -d --build
+```
+
 ### What the first start generates
 
 The one-shot `init` service writes everything secret into `deployment/docker/.local/`. That directory is
@@ -77,6 +84,7 @@ git-ignored and nothing in it is committed.
 | `.local/certs/ca.pem`   | Development CA. It signs the etcd, Admin API and Keycloak certificates                                     |
 | `.local/secrets/`       | etcd passwords for the `gateway` and `control-plane` users, the Redis password, the Grafana admin password |
 | `.local/e2e/users.json` | Passwords of the four Keycloak users (`viewer`, `editor`, `publisher`, `admin`)                            |
+| `.local/secrets/admin-users` | The same four users as a `CP_LOCAL_USERS_FILE` (PBKDF2 hashes), for `compose.local-auth.yml`         |
 
 Next, `etcd-auth` creates the etcd users and roles. The gateway gets read-only config access and can write only
 its own `nodes/` heartbeat. Only then do the gateways and the control plane start.
@@ -170,10 +178,14 @@ Variables: [control plane → Environment](../operations/control-plane.md#enviro
 
 - etcd credentials for the `control-plane` role
 - an HTTPS certificate (`CP_TLS_CERT`, `CP_TLS_KEY`)
-- your IdP:
-    - `CP_OIDC_ISSUER` and `CP_OIDC_AUDIENCE`;
-    - exactly one of `CP_OIDC_DISCOVERY`, `CP_OIDC_JWKS_URI` or `CP_OIDC_JWKS_FILE`;
-    - `CP_OIDC_ROLES_CLAIM` if your IdP uses a different claim name.
+- a sign-in method, one of:
+    - your IdP:
+        - `CP_OIDC_ISSUER` and `CP_OIDC_AUDIENCE`;
+        - exactly one of `CP_OIDC_DISCOVERY`, `CP_OIDC_JWKS_URI` or `CP_OIDC_JWKS_FILE`;
+        - `CP_OIDC_ROLES_CLAIM` if your IdP uses a different claim name.
+    - local users, without an IdP: `CP_LOCAL_USERS_FILE`, a read-only file of `username:role:hash` lines made
+      with `docker run --rm -i apigw/control-plane:0.9.0 hash-password --stdin`
+      ([sign-in](../operations/control-plane.md#sign-in)). Sessions last 60 minutes (`CP_LOCAL_SESSION_MINUTES`).
 - `CP_CORS_ORIGINS` set to the console origin.
 - `CP_AUDIT_FILE` on a persistent volume, if you want an audit trail on disk.
 
@@ -183,8 +195,9 @@ The control plane is stateless, so run two or more replicas behind a load balanc
 
 The console image serves static files. Mount two files:
 
-- `/public/config.json`, with `apiBase` and the `oidc` authority, client ID and scope;
-- `sws.toml`, with the CSP `connect-src` set to exactly the Admin API origin and the IdP origin.
+- `/public/config.json`, with `apiBase` and, with an IdP, the `oidc` authority, client ID and scope (no `oidc`
+  block for local users);
+- `sws.toml`, with the CSP `connect-src` set to exactly the Admin API origin and, with an IdP, the IdP origin.
 
 How to set up the IdP
 client: [admin console → Configuration (production)](../operations/admin-console.md#configuration-production).
@@ -204,7 +217,8 @@ Run a 3-member etcd cluster with TLS and auth, and start it with `--max-txn-ops=
 
 - [ ] Your own CA and certificates for etcd, the Admin API and the gateway TLS listener. Never use `.local/`.
 - [ ] A real IdP client. It must use authorization code with PKCE S256, issue tokens with
-  `aud` = `CP_OIDC_AUDIENCE`, and include a roles claim.
+  `aud` = `CP_OIDC_AUDIENCE`, and include a roles claim. Or, without an IdP, a users file with strong
+  passwords, mounted read-only (local sign-in has no MFA).
 - [ ] etcd: 3 members, auth enabled, both role users created, `--max-txn-ops` aligned with the control plane.
 - [ ] `settings.upstreamAllowCidrs` lists only the private ranges your upstreams actually use. Never use `0.0.0.0/0`.
 - [ ] Redis, if used, has a dedicated ACL user and a password file. Choose fail-open or fail-closed per plugin.

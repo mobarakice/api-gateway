@@ -14,6 +14,11 @@ info:
     CORS: only origins listed in `CP_CORS_ORIGINS` (the admin console) get CORS headers; allowed request
     headers are `authorization`, `content-type`, `if-match`; `etag`, `location`, `retry-after` and
     `x-request-id` are exposed. No credentials (cookies) are ever used.
+
+    Authentication (one mode per deployment): OIDC access tokens when the control plane is configured with
+    `CP_OIDC_*` (ADR 0020), otherwise local users with `POST /auth/login`, which returns an opaque `gws_…`
+    bearer token for an absolute session (60 minutes by default, ADR 0025). The `auth/*` endpoints are 404
+    in OIDC mode.
 servers:
   - url: https://control-plane.example/admin/v1
 security:
@@ -23,7 +28,56 @@ tags:
   - name: changesets
   - name: history
   - name: status
+  - name: auth
 paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      security: []
+      summary: Local sign-in (only without an identity provider)
+      description: |
+        Checks a username and password from `CP_LOCAL_USERS_FILE` and opens a session that ends
+        `CP_LOCAL_SESSION_MINUTES` after sign-in, whatever the activity. Every wrong credential gets the same
+        401. Repeated failures are throttled with 429 and `retry-after`. Body at most 4 KiB.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string, maxLength: 64}
+                password: {type: string, format: password, maxLength: 1024}
+      responses:
+        "200":
+          description: Session opened
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, tokenType, expiresAt, expiresIn, subject, role]
+                properties:
+                  token: {type: string, description: "Opaque bearer token, `gws_` + 43 base64url characters"}
+                  tokenType: {type: string, const: Bearer}
+                  expiresAt: {type: string, format: date-time}
+                  expiresIn: {type: integer, description: Seconds until the session ends}
+                  subject: {type: string}
+                  role: {$ref: "#/components/schemas/Role"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "404": {description: An identity provider is configured; local sign-in is off}
+        "413": {$ref: "#/components/responses/Problem"}
+        "429": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: End the caller's local session
+      responses:
+        "204": {description: Session ended}
+        "401": {$ref: "#/components/responses/Problem"}
+        "404": {description: An identity provider is configured; local sign-in is off}
   /health:
     get:
       tags: [status]
@@ -373,7 +427,7 @@ components:
     bearer:
       type: http
       scheme: bearer
-      bearerFormat: JWT
+      description: An OIDC access token (JWT), or a `gws_…` session token from `POST /auth/login` (local users)
   parameters:
     Collection:
       name: collection

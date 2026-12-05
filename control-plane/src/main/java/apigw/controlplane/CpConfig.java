@@ -19,15 +19,34 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Control-plane settings from {@code CP_*} environment variables (docs/operations/control-plane.md).
  * Secrets come from files, never from variable values.
  */
 public record CpConfig(String bindHost, int port, Optional<Path> tlsCert, Optional<Path> tlsKey,
-        EtcdClientConfig etcd, String prefix, AdminAuth.Settings oidc, Optional<Path> jwksFile,
-        Optional<URI> jwksUri, boolean discovery, Optional<Path> oidcCa, List<Cidr> trustedProxies,
+        EtcdClientConfig etcd, String prefix, Auth auth, List<Cidr> trustedProxies,
         Optional<Path> auditFile, int auditWindow, Limits limits, Set<String> corsOrigins, int metricsPort) {
+
+    private static final Logger LOG = LoggerFactory.getLogger(CpConfig.class);
+
+    /**
+     * How admins authenticate: an OIDC identity provider when any {@code CP_OIDC_*} variable is set,
+     * otherwise local users from {@code CP_LOCAL_USERS_FILE} (ADR 0025). One of them is required.
+     */
+    public sealed interface Auth {
+    }
+
+    /** OIDC access tokens (ADR 0020); exactly one key source is set. */
+    public record Oidc(AdminAuth.Settings settings, Optional<Path> jwksFile, Optional<URI> jwksUri,
+            boolean discovery, Optional<Path> ca) implements Auth {
+    }
+
+    /** Local users file and control-plane sessions with an absolute lifetime. */
+    public record Local(Path usersFile, Duration sessionTtl, int maxFailures) implements Auth {
+    }
 
     public static CpConfig fromEnvironment(Map<String, String> env) {
         String host = opt(env, "CP_BIND_HOST").orElse("0.0.0.0");
@@ -49,6 +68,42 @@ public record CpConfig(String bindHost, int port, Optional<Path> tlsCert, Option
             throw new IllegalArgumentException("CP_ETCD_PREFIX must start with '/'");
         }
         prefix = prefix.endsWith("/") ? prefix : prefix + "/";
+        Auth auth = auth(env);
+        List<Cidr> proxies = new ArrayList<>();
+        for (String c : opt(env, "CP_TRUSTED_PROXIES").orElse("").split(",")) {
+            if (!c.isBlank()) {
+                proxies.add(Cidr.parse(c.strip()));
+            }
+        }
+        Limits limits = new Limits(integer(env, "CP_ETCD_MAX_TXN_OPS", 128, 8, 100_000),
+                integer(env, "CP_MAX_TXN_BYTES", 1_000_000, 4096, 64 << 20),
+                integer(env, "CP_MAX_VALUE_BYTES", 256 * 1024, 1024, 16 << 20),
+                integer(env, "CP_HISTORY_LIMIT", 100, 1, 10_000));
+        return new CpConfig(host, port, cert, key, etcd, prefix, auth, List.copyOf(proxies),
+                opt(env, "CP_AUDIT_FILE").map(Path::of),
+                integer(env, "CP_AUDIT_WINDOW", 1000, 10, 100_000), limits, corsOrigins(env),
+                integer(env, "CP_METRICS_PORT", 9902, 0, 65535));
+    }
+
+    private static Auth auth(Map<String, String> env) {
+        boolean oidcSet = env.entrySet().stream().anyMatch(e -> e.getKey().startsWith("CP_OIDC_")
+                && e.getValue() != null && !e.getValue().isBlank());
+        Optional<Path> users = opt(env, "CP_LOCAL_USERS_FILE").map(Path::of);
+        if (oidcSet) {
+            if (users.isPresent()) {
+                LOG.warn("CP_OIDC_* is set: OIDC sign-in is used and CP_LOCAL_USERS_FILE is ignored");
+            }
+            return oidc(env);
+        }
+        if (users.isEmpty()) {
+            throw new IllegalArgumentException("configure admin sign-in: set CP_OIDC_ISSUER and CP_OIDC_AUDIENCE "
+                    + "(identity provider) or CP_LOCAL_USERS_FILE (local users)");
+        }
+        return new Local(users.get(), Duration.ofMinutes(integer(env, "CP_LOCAL_SESSION_MINUTES", 60, 5, 720)),
+                integer(env, "CP_LOCAL_LOGIN_MAX_FAILURES", 5, 1, 100));
+    }
+
+    private static Oidc oidc(Map<String, String> env) {
         Set<JwtAlgorithm> algs = EnumSet.noneOf(JwtAlgorithm.class);
         for (String a : opt(env, "CP_OIDC_ALGORITHMS").orElse("RS256,ES256").split(",")) {
             JwtAlgorithm alg = JwtAlgorithm.fromJose(a.strip())
@@ -84,20 +139,7 @@ public record CpConfig(String bindHost, int port, Optional<Path> tlsCert, Option
         if (discovery && !oidc.issuer().startsWith("https://")) {
             throw new IllegalArgumentException("CP_OIDC_DISCOVERY needs an https CP_OIDC_ISSUER");
         }
-        List<Cidr> proxies = new ArrayList<>();
-        for (String c : opt(env, "CP_TRUSTED_PROXIES").orElse("").split(",")) {
-            if (!c.isBlank()) {
-                proxies.add(Cidr.parse(c.strip()));
-            }
-        }
-        Limits limits = new Limits(integer(env, "CP_ETCD_MAX_TXN_OPS", 128, 8, 100_000),
-                integer(env, "CP_MAX_TXN_BYTES", 1_000_000, 4096, 64 << 20),
-                integer(env, "CP_MAX_VALUE_BYTES", 256 * 1024, 1024, 16 << 20),
-                integer(env, "CP_HISTORY_LIMIT", 100, 1, 10_000));
-        return new CpConfig(host, port, cert, key, etcd, prefix, oidc, jwksFile, jwksUri, discovery,
-                opt(env, "CP_OIDC_CA").map(Path::of), List.copyOf(proxies), opt(env, "CP_AUDIT_FILE").map(Path::of),
-                integer(env, "CP_AUDIT_WINDOW", 1000, 10, 100_000), limits, corsOrigins(env),
-                integer(env, "CP_METRICS_PORT", 9902, 0, 65535));
+        return new Oidc(oidc, jwksFile, jwksUri, discovery, opt(env, "CP_OIDC_CA").map(Path::of));
     }
 
     private static Set<String> corsOrigins(Map<String, String> env) {

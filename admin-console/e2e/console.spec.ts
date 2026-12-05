@@ -1,9 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectAccessible, newChangeSet, signIn, untilGateways, type Session } from './support';
+import { authMode, expectAccessible, newChangeSet, signIn, untilGateways, type Session } from './support';
 
 // One run = one set of uniquely named objects, created by an editor, published by a publisher,
 // checked on both gateways, then rolled back. Runs against the Compose stack, no mocks.
 test.describe.configure({ mode: 'serial' });
+// The flows navigate with full page loads, which re-authenticate silently through the IdP session.
+// With local sign-in a reload asks for the password again (tokens are memory-only): see local-login.spec.ts.
+test.beforeAll(async () => {
+  test.skip(await authMode() !== 'oidc', 'needs the OIDC stack (compose.yml without compose.local-auth.yml)');
+});
 
 const run = Date.now().toString(36);
 const ids = { upstream: `e2e-up-${run}`, service: `e2e-svc-${run}`, consumer: `e2e-c-${run}`, route: `e2e-${run}` };

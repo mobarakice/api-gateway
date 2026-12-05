@@ -1,6 +1,7 @@
 #!/bin/sh
 # Local Compose stack bootstrap (dev only; never used in Kubernetes).
-#   init.sh certs      dev CA + one server certificate, random passwords, Keycloak realm with test users
+#   init.sh certs      dev CA + one server certificate, random passwords, Keycloak realm with test users,
+#                      and the same users as a CP_LOCAL_USERS_FILE for compose.local-auth.yml (ADR 0025)
 #   init.sh etcd-auth  etcd root/gateway/control-plane users and least-privilege roles, then auth enable
 # Everything lands in /work (deployment/docker/.local, git-ignored). Nothing is hard-coded.
 set -eu
@@ -10,6 +11,22 @@ UID_GID=10001:10001
 PREFIX=${GW_PREFIX:-/gw/dev/}
 
 pw() { openssl rand -hex 18; }
+
+b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+
+# PBKDF2-HMAC-SHA256 in the control plane's users-file format: pbkdf2-sha256$iter$salt$hash.
+pbkdf2() {
+  salt_file=$(mktemp)
+  openssl rand 16 > "$salt_file"
+  salt_hex=$(od -An -v -tx1 "$salt_file" | tr -d ' \n')
+  salt=$(b64url < "$salt_file")
+  rm -f "$salt_file"
+  hash=$(openssl kdf -keylen 32 -kdfopt digest:SHA256 -kdfopt "pass:$1" -kdfopt "hexsalt:$salt_hex" \
+    -kdfopt iter:600000 -binary PBKDF2 | b64url)
+  printf 'pbkdf2-sha256$600000$%s$%s' "$salt" "$hash"
+}
+
+e2e_password() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" "$W/e2e/users.json"; }
 
 certs() {
   mkdir -p "$W/certs" "$W/secrets" "$W/keycloak" "$W/e2e"
@@ -36,6 +53,15 @@ certs() {
       /realm.template.json > "$W/keycloak/gateway-realm.json"
     echo "init: generated Keycloak test users (passwords in .local/e2e/users.json)"
   fi
+  if [ ! -s "$W/secrets/admin-users" ]; then
+    {
+      echo "# Local console users (compose.local-auth.yml); same passwords as .local/e2e/users.json"
+      for r in viewer editor publisher admin; do
+        echo "$r:$r:$(pbkdf2 "$(e2e_password "$r")")"
+      done
+    } > "$W/secrets/admin-users"
+    echo "init: generated local console users (secrets/admin-users)"
+  fi
   # Services run as 10001; the CA key stays readable by root only.
   chown -R "$UID_GID" "$W/secrets" "$W/keycloak" "$W/certs/server-key.pem"
   chmod 0644 "$W/certs/ca.pem" "$W/certs/server.pem"
@@ -59,6 +85,8 @@ etcd_auth() {
     sleep 1
   done
   if ctl --user "root:$root" auth status 2>/dev/null | grep -q 'Authentication Status: true'; then
+    # Grants added after the first release (idempotent): sessions/ for local admin login (ADR 0025).
+    ctl --user "root:$root" role grant-permission control-plane --prefix=true readwrite "${PREFIX}sessions/" >/dev/null
     echo "init: etcd auth already enabled"
     return
   fi
@@ -72,7 +100,7 @@ etcd_auth() {
   ctl role add control-plane >/dev/null
   ctl role grant-permission control-plane --prefix=true read "$PREFIX" >/dev/null
   for sub in meta/ routes/ services/ upstreams/ global-plugins/ consumers/ credentials/ plugin-configs/ policies/ \
-      certificates/ changesets/ history/ audit/; do
+      certificates/ changesets/ history/ audit/ sessions/; do
     ctl role grant-permission control-plane --prefix=true readwrite "$PREFIX$sub" >/dev/null
   done
   ctl user add control-plane --new-user-password="$(cat "$W/secrets/etcd-control-plane")" >/dev/null

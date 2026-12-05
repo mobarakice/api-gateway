@@ -70,7 +70,9 @@ final class Http {
         if (e.status() == 401) {
             resp.putHeader("www-authenticate", "Bearer realm=\"apigw-admin\"");
         }
-        if (e.status() == 503) {
+        if (e.retryAfterSeconds() > 0) {
+            resp.putHeader("retry-after", Long.toString(e.retryAfterSeconds()));
+        } else if (e.status() == 503) {
             resp.putHeader("retry-after", "1");
         }
         resp.end(Buffer.buffer(Json.bytes(n)));
@@ -100,12 +102,17 @@ final class Http {
 
     /** Reads a JSON body of at most {@link #MAX_BODY_BYTES}. */
     static Future<JsonNode> json(HttpServerRequest req) {
+        return json(req, MAX_BODY_BYTES);
+    }
+
+    /** Reads a JSON body of at most {@code maxBytes}. */
+    static Future<JsonNode> json(HttpServerRequest req, int maxBytes) {
         String cl = req.getHeader("content-length");
         if (cl != null) {
             try {
-                if (Long.parseLong(cl.strip()) > MAX_BODY_BYTES) {
+                if (Long.parseLong(cl.strip()) > maxBytes) {
                     return Future.failedFuture(new ApiException(413, "Content too large",
-                            "request bodies are limited to " + MAX_BODY_BYTES + " bytes"));
+                            "request bodies are limited to " + maxBytes + " bytes"));
                 }
             } catch (NumberFormatException e) {
                 return Future.failedFuture(ApiException.badRequest("invalid Content-Length"));
@@ -117,9 +124,9 @@ final class Http {
             if (p.future().isComplete()) {
                 return;
             }
-            if (body.length() + chunk.length() > MAX_BODY_BYTES) {
+            if (body.length() + chunk.length() > maxBytes) {
                 p.tryFail(new ApiException(413, "Content too large", "request bodies are limited to "
-                        + MAX_BODY_BYTES + " bytes"));
+                        + maxBytes + " bytes"));
                 return;
             }
             body.appendBuffer(chunk);

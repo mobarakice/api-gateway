@@ -407,6 +407,8 @@ class ControlPlaneIT {
             assertThat(get(gwClient.canWrite(PREFIX + "routes/x"))).isFalse();
             assertThat(get(gwClient.canWrite(PREFIX + "changesets/x"))).isFalse();
             assertThat(get(gwClient.canWrite(PREFIX + "audit/x"))).isFalse();
+            assertThat(get(cpClient.canWrite(PREFIX + "sessions/x"))).isTrue();
+            assertThat(get(gwClient.canWrite(PREFIX + "sessions/x"))).isFalse();
         } finally {
             vertx.close();
         }

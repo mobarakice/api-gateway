@@ -130,6 +130,14 @@ class AdminApiTest {
     }
 
     @Test
+    void localLoginDoesNotExistWhenAnIdentityProviderIsConfigured() throws Exception {
+        assertThat(call("POST", "/admin/v1/auth/login", null, "{\"username\":\"a\",\"password\":\"b\"}").status())
+                .isEqualTo(404);
+        assertThat(call("GET", "/admin/v1/me", "gws_" + "A".repeat(43), null).status()).isEqualTo(401);
+        assertThat(call("POST", "/admin/v1/auth/logout", as("admin"), null).status()).isEqualTo(404);
+    }
+
+    @Test
     void healthAndReadyNeedNoTokenEverythingElseDoes() throws Exception {
         assertThat(call("GET", "/admin/v1/health", null, null).status()).isEqualTo(200);
         assertThat(call("GET", "/admin/v1/ready", null, null).status()).isEqualTo(200);

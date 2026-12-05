@@ -44,9 +44,15 @@ create change set → stage edits → validate → review diff → publish → (
 
 ## 2. Sign in
 
-Open the console (http://localhost:8280 locally) and click **Sign in**. You are redirected to the identity
-provider (Keycloak locally). The four local users and their passwords are in
-`deployment/docker/.local/e2e/users.json`.
+Open the console (http://localhost:8280 locally). How you sign in depends on the deployment:
+
+- **With an identity provider** (the default local stack uses Keycloak): click **Sign in** and you are redirected
+  to the IdP.
+- **Without one** (`compose.local-auth.yml`, or `CP_LOCAL_USERS_FILE` in production): enter your username and
+  password in the console. The session lasts 60 minutes from sign-in (configurable); a banner warns 5 minutes
+  before it ends. See [sign-in](../operations/control-plane.md#sign-in) for managing users.
+
+The four local users and their passwords are in `deployment/docker/.local/e2e/users.json` (the same in both modes).
 
 | Role        | Can                                                               |
 |-------------|-------------------------------------------------------------------|
@@ -56,9 +62,10 @@ provider (Keycloak locally). The four local users and their passwords are in
 | `admin`     | Everything a publisher can, plus settings, certificates and audit |
 
 - Your role is shown next to your name in the header.
-- Tokens are kept in memory only. Reloading the page signs you in again, usually without a prompt.
-- **Sign out** also ends the identity provider session.
-- In production, roles come from your IdP's roles claim (`CP_OIDC_ROLES_CLAIM`).
+- Tokens are kept in memory only. With an IdP, reloading the page signs you in again, usually without a prompt;
+  with username and password, a reload asks for the password again.
+- **Sign out** ends the session (and, with an IdP, the IdP session).
+- With an IdP, roles come from its roles claim (`CP_OIDC_ROLES_CLAIM`); with local users, from the users file.
 
 ### Getting a token for the API
 
@@ -67,13 +74,16 @@ The Admin API takes `Authorization: Bearer <access token>`, and the token must c
 - **Local Docker stack:** sign in to the console. Then, in the browser's developer tools (**Network** tab), copy
   the `Authorization` header from any request to `localhost:9443`. Dev tokens are valid for 5 minutes. The dev
   Keycloak client allows the browser flow only.
+- **Local users (no IdP):** log in through the API; the token is valid for the session lifetime (60 minutes):
+  `TOKEN=$(curl -sS --cacert "$CA" -H 'content-type: application/json' -d '{"username":"admin","password":"…"}'
+  https://localhost:9443/admin/v1/auth/login | jq -r .token)`. End it with `POST /admin/v1/auth/logout`.
 - **kind / dev overlay:** run `deployment/kubernetes/scripts/mint-token.sh <role> apigw-dev`.
 - **Production:** use a token from your IdP for a user or service account that has the required role.
 
 Set up a helper for the API examples:
 
 ```bash
-export TOKEN='eyJ...'                                   # access token
+export TOKEN='eyJ...'                                   # access token (or gws_... from auth/login)
 CA=deployment/docker/.local/certs/ca.pem                # dev CA (omit --cacert with a public CA)
 API=https://localhost:9443/admin/v1
 api() { curl -sS --cacert "$CA" -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' "$@"; }

@@ -21,7 +21,7 @@ import org.slf4j.LoggerFactory;
  * clock skew. The role comes from a claim ({@code roles} by default, an array or a space-separated
  * string); the highest recognised role wins. A valid token with no recognised role is a 403.
  */
-public final class AdminAuth {
+public final class AdminAuth implements Authenticator {
 
     private static final Logger LOG = LoggerFactory.getLogger(AdminAuth.class);
     private static final JwtVerifier.Revocations NONE = (jti, iss, now) -> false;
@@ -61,9 +61,10 @@ public final class AdminAuth {
                 EnumSet.copyOf(settings.algorithms()), keys, 0)), settings.skewSeconds(), MAX_TOKEN_BYTES);
     }
 
-    /** The caller, or a failed future with a 401 (bad or missing token) or 403 (no admin role). */
+    /** The caller, or a failed future with a 401 (bad or missing token); a null role means no admin role (403). */
+    @Override
     public Future<Actor> authenticate(String authorization, String sourceIp, String requestId) {
-        String token = bearer(authorization);
+        String token = Authenticator.bearer(authorization);
         if (token == null) {
             return Future.failedFuture(unauthorized());
         }
@@ -116,14 +117,6 @@ public final class AdminAuth {
                 out.add(r);
             }
         }
-    }
-
-    private static String bearer(String header) {
-        if (header == null || header.length() < 8 || !header.regionMatches(true, 0, "Bearer ", 0, 7)) {
-            return null;
-        }
-        String t = header.substring(7).strip();
-        return t.isEmpty() ? null : t;
     }
 
     private static ApiException unauthorized() {

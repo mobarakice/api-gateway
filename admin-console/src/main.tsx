@@ -5,10 +5,12 @@ import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { AdminClient } from './api/client';
 import { ClientContext } from './api/hooks';
-import { AuthProvider, useAuth } from './auth/AuthContext';
+import { OidcAuthProvider, useAuth } from './auth/AuthContext';
+import { LocalAuthProvider } from './auth/LocalAuth';
 import { createUserManager } from './auth/session';
 import { ActiveChangeSetProvider } from './components/ActiveChangeSet';
 import { loadConfig, type RuntimeConfig } from './config';
+import { LocalSignIn } from './pages/LocalSignIn';
 import { SignIn } from './pages/SignIn';
 import './styles.css';
 
@@ -39,14 +41,17 @@ function WithClient({ cfg }: { cfg: RuntimeConfig }) {
 const root = createRoot(document.getElementById('root') as HTMLElement);
 
 loadConfig().then((cfg) => {
-  const manager = createUserManager(cfg, window.location.origin);
-  root.render(
-    <StrictMode>
-      <AuthProvider manager={manager} signedOut={<SignIn />}>
-        <WithClient cfg={cfg} />
-      </AuthProvider>
-    </StrictMode>,
+  // An identity provider when config.json has `oidc`; otherwise username + password (ADR 0025).
+  const app = cfg.auth.kind === 'oidc' ? (
+    <OidcAuthProvider manager={createUserManager(cfg.auth, window.location.origin)} signedOut={<SignIn />}>
+      <WithClient cfg={cfg} />
+    </OidcAuthProvider>
+  ) : (
+    <LocalAuthProvider apiBase={cfg.apiBase} signedOut={<LocalSignIn />}>
+      <WithClient cfg={cfg} />
+    </LocalAuthProvider>
   );
+  root.render(<StrictMode>{app}</StrictMode>);
 }, (e: unknown) => {
   root.render(
     <main className="splash">

@@ -4,7 +4,8 @@ import apigw.config.etcd.KeyValue;
 import apigw.controlplane.Json;
 import apigw.controlplane.audit.AuditLog;
 import apigw.controlplane.auth.Actor;
-import apigw.controlplane.auth.AdminAuth;
+import apigw.controlplane.auth.Authenticator;
+import apigw.controlplane.auth.LocalAuth;
 import apigw.controlplane.auth.Role;
 import apigw.controlplane.changes.ChangeSet;
 import apigw.controlplane.changes.ChangeSets;
@@ -42,7 +43,8 @@ import java.util.function.Supplier;
 /**
  * The Admin API, {@code /admin/v1} (docs/api/admin-v1.yaml). Reads go to etcd directly; every write
  * is staged in a change set and reaches the gateways only through {@link Publisher}. Every request
- * but {@code health} and {@code ready} needs a bearer token, and every operation checks the caller's
+ * but {@code health}, {@code ready} and {@code auth/login} needs a bearer token (OIDC, or a local
+ * session when no identity provider is configured, ADR 0025), and every operation checks the caller's
  * role here, server-side; the console's role-aware UI is a convenience, not the control.
  */
 public final class AdminApi implements Handler<HttpServerRequest> {
@@ -50,13 +52,14 @@ public final class AdminApi implements Handler<HttpServerRequest> {
     private static final String BASE = "/admin/v1/";
     private static final int DEFAULT_LIMIT = 100;
     private static final int MAX_LIMIT = 500;
+    private static final int MAX_LOGIN_BODY_BYTES = 4096;
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Base64.Encoder CURSOR_ENC = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder CURSOR_DEC = Base64.getUrlDecoder();
 
     private final String prefix;
     private final KvStore kv;
-    private final AdminAuth auth;
+    private final Authenticator auth;
     private final ChangeSets changeSets;
     private final Publisher publisher;
     private final AuditLog audit;
@@ -67,7 +70,7 @@ public final class AdminApi implements Handler<HttpServerRequest> {
     private final Map<String, JsonNode> schemas = new LinkedHashMap<>();
 
     @SuppressWarnings("checkstyle:ParameterNumber")
-    public AdminApi(String prefix, KvStore kv, AdminAuth auth, ChangeSets changeSets, Publisher publisher,
+    public AdminApi(String prefix, KvStore kv, Authenticator auth, ChangeSets changeSets, Publisher publisher,
             AuditLog audit, PluginRegistry registry, Clock clock, List<Cidr> trustedProxies,
             Supplier<Future<Boolean>> ready) {
         this.prefix = prefix;
@@ -118,6 +121,10 @@ public final class AdminApi implements Handler<HttpServerRequest> {
             return;
         }
         String ip = Http.clientIp(req, trustedProxies);
+        if (seg.length == 2 && "auth".equals(seg[0]) && "login".equals(seg[1])) {
+            login(req, ip, requestId);
+            return;
+        }
         // Pause until authenticated so a body is not lost while the token is checked.
         req.pause();
         auth.authenticate(req.getHeader("authorization"), ip, requestId)
@@ -133,6 +140,42 @@ public final class AdminApi implements Handler<HttpServerRequest> {
                 .onFailure(e -> Http.problem(req, requestId, e))
                 // Bodies are read by Http.json (which resumes); drain whatever is left.
                 .onComplete(ignored -> req.resume());
+    }
+
+    /** {@code POST auth/login}: local mode only; 404 when an identity provider is configured. */
+    private void login(HttpServerRequest req, String ip, String requestId) {
+        if (!(auth instanceof LocalAuth local)) {
+            Http.problem(req, requestId, ApiException.notFound("unknown path"));
+            return;
+        }
+        if (req.method() != HttpMethod.POST) {
+            Http.problem(req, requestId, methodNotAllowed());
+            return;
+        }
+        req.pause();
+        Http.json(req, MAX_LOGIN_BODY_BYTES).compose(body -> {
+            JsonNode u = body.get("username");
+            JsonNode p = body.get("password");
+            if (!body.isObject() || u == null || !u.isTextual() || p == null || !p.isTextual()) {
+                return Future.failedFuture(ApiException.badRequest("username and password are required"));
+            }
+            return local.login(u.asText(), p.asText(), ip, requestId);
+        }).map(l -> {
+            ObjectNode n = Json.MAPPER.createObjectNode().put("token", l.token()).put("tokenType", "Bearer")
+                    .put("expiresAt", l.expiresAt().toString())
+                    .put("expiresIn", Math.max(0, l.expiresAt().getEpochSecond() - clock.instant().getEpochSecond()))
+                    .put("subject", l.actor().subject()).put("role", l.actor().role().claimName());
+            return Http.Response.ok(n);
+        }).onSuccess(r -> Http.send(req, requestId, r))
+                .onFailure(e -> Http.problem(req, requestId, e))
+                .onComplete(ignored -> req.resume());
+    }
+
+    private Future<Http.Response> logout(HttpServerRequest req, Actor a) {
+        if (!(auth instanceof LocalAuth local)) {
+            return Future.failedFuture(ApiException.notFound("unknown path"));
+        }
+        return local.logout(req.getHeader("authorization"), a).map(v -> new Http.Response(204, null, null));
     }
 
     private void probe(HttpServerRequest req, String requestId, boolean readiness) {
@@ -155,6 +198,7 @@ public final class AdminApi implements Handler<HttpServerRequest> {
         int n = seg.length;
         return switch (s0) {
             case "me" -> only(m, HttpMethod.GET, n == 1, () -> me(a));
+            case "auth" -> only(m, HttpMethod.POST, n == 2 && "logout".equals(seg[1]), () -> logout(req, a));
             case "plugins" -> n == 1 ? only(m, HttpMethod.GET, true, () -> catalog(a))
                     : only(m, HttpMethod.GET, n == 3 && "schema".equals(seg[2]), () -> schema(a, seg[1]));
             case "gateways" -> only(m, HttpMethod.GET, n == 1, () -> gateways(a));

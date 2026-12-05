@@ -25,6 +25,14 @@ The first `up` generates a dev CA, certificates, etcd/Redis passwords and four K
 The browser will warn about the dev CA for `https://localhost:9443` (Admin API) and
 `https://localhost:8543` (Keycloak). Trust `.local/certs/ca.pem` or accept the warnings once.
 
+**Without Keycloak** (username and password sign-in, ADR 0025): add the `compose.local-auth.yml`
+override. The same four users exist in the generated `.local/secrets/admin-users`, with the same
+passwords; sessions last 60 minutes and a reload asks for the password again.
+
+```bash
+docker compose -f deployment/docker/compose.yml -f deployment/docker/compose.local-auth.yml up -d --build
+```
+
 To reset everything, run `docker compose -f deployment/docker/compose.yml down -v && rm -rf deployment/docker/.local`.
 
 Ports, all bound to 127.0.0.1:
@@ -48,11 +56,24 @@ The full walkthrough, with the console and API forms of each step, is in the use
 
 The image serves static files only. Mount two files:
 
-- `/public/config.json`:
-  `{"apiBase": "https://admin-api.example.com", "oidc": {"authority": "https://idp.example.com/realms/x", "clientId": "admin-console", "scope": "openid"}}`.
-  Both URLs must be https.
+- `/public/config.json`, one of:
+  - with an identity provider:
+    `{"apiBase": "https://admin-api.example.com", "oidc": {"authority": "https://idp.example.com/realms/x", "clientId": "admin-console", "scope": "openid"}}`;
+  - with local users (no `oidc` block): `{"apiBase": "https://admin-api.example.com"}`.
+
+  URLs must be https. The choice must match the control plane's: `CP_OIDC_*` for an IdP,
+  `CP_LOCAL_USERS_FILE` for local users ([sign-in](control-plane.md#sign-in)). If they disagree, the
+  sign-in screen says so.
 - `sws.toml` (`SERVER_CONFIG_FILE`): copy `deployment/docker/console/sws.toml`, and set the CSP's
-  `connect-src` to exactly the Admin API origin and the IdP origin.
+  `connect-src` to exactly the Admin API origin and, with OIDC, the IdP origin.
+
+### Local users
+
+The console shows a username and password form. The token lives in memory only: a reload or a new
+tab asks for the password again. The session ends `CP_LOCAL_SESSION_MINUTES` (60) after sign-in,
+whatever the activity; a banner appears 5 minutes before. Sign out ends the session on the server.
+
+### OIDC
 
 The IdP client must be:
 

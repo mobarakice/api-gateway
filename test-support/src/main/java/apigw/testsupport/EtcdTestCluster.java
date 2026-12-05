@@ -39,7 +39,7 @@ public final class EtcdTestCluster implements AutoCloseable {
     /** Subtrees the control plane may write (docs/architecture/etcd-keys.md); it only reads nodes/. */
     public static final List<String> CONTROL_PLANE_WRITABLE = List.of("meta/", "routes/", "services/",
             "upstreams/", "global-plugins/", "consumers/", "credentials/", "plugin-configs/", "policies/",
-            "certificates/", "changesets/", "history/", "audit/");
+            "certificates/", "changesets/", "history/", "audit/", "sessions/");
     static final int CLIENT_PORT = 2379;
     private static final int PEER_PORT = 2380;
     private static final String CERTS = "/etc/etcd-tls/";

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useAuth } from '../auth/AuthContext';
+import { useOidcSignIn } from '../auth/AuthContext';
 
 export function SignIn() {
-  const auth = useAuth();
+  const signIn = useOidcSignIn();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   return (
@@ -12,7 +12,7 @@ export function SignIn() {
       {error && <p className="alert alert-error" role="alert">{error}</p>}
       <button type="button" className="btn btn-primary" disabled={busy} onClick={() => {
         setBusy(true);
-        auth.signIn().catch((e: unknown) => {
+        signIn().catch((e: unknown) => {
           setBusy(false);
           setError(e instanceof Error ? `Could not reach the identity provider: ${e.message}` : 'Sign-in failed');
         });
