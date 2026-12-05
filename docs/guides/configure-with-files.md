@@ -1,4 +1,4 @@
-# How to configure the gateway
+# Configuring with a config file
 
 Task-oriented steps. Every field and variable: [configuration reference](../operations/configuration.md).
 How changes take effect: [config lifecycle](../architecture/config-lifecycle.md).

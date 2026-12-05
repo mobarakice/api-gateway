@@ -1,6 +1,6 @@
 # Gateway configuration
 
-Reference. For step-by-step instructions see [how to configure](../guides/configuration.md). Per object, with all
+Reference. For step-by-step instructions see [how to configure](../guides/configure-with-files.md). Per object, with all
 defaults and ranges: [route](../config/route.md), [service](../config/service.md), [upstream](../config/upstream.md).
 
 ## Bootstrap (environment)
@@ -146,33 +146,12 @@ Decoded by `apigw.model.ConfigDecoder`, validated by `ConfigValidator`, compiled
 - Security objects (ADR 0015/0016): top-level `consumers`, `credentials`, `authzPolicies`, `pluginConfigs`
   and `revokedTokens`, plus `tenantId` on routes, services and upstreams. See [plugins](../plugins/README.md),
   [`key-auth`](../plugins/key-auth.md) and [`authz`](../plugins/authz.md).
-- `match`: `exact`, `prefix` (default; segment-bounded), `template` (`{name}` = one segment).
-- `balancer`: `round-robin` (default), `weighted-round-robin` (smooth), `least-requests` (power of two
-  choices on in-flight requests per weight), `consistent-hash` with `hashKey` `ip` or `header:<name>`
-  (160 virtual nodes per weight unit).
-- `scheme: https` verifies the target certificate and host name, with SNI; `caFile` adds a PEM bundle.
-- Timeouts inherit route → service → `settings.defaultTimeouts`. `firstByteMs` runs from the end of the
-  request body to the response head; `idleMs` is the longest silence on the upstream stream; `totalMs`
-  bounds the whole exchange (0 = none, for long streams).
-- Pools are per target and per event loop. `maxPending` requests may wait for a connection; beyond that
-  the request fails fast with 503.
-- Resilience (ADR 0017), all opt-in:
-    - `retries` on a route or service (route wins): `{"attempts": 1, "on": ["connect-failure","reset",
-    "timeout"], "backoffMs": 25, "maxBackoffMs": 250, "budgetPercent": 20, "minRetriesPerSecond": 3,
-    "methods": ["GET","HEAD","OPTIONS","PUT","DELETE","TRACE"]}`. Without `on`, the default is `connect-failure`,
-      `reset`, `502`, `503`, `504`.
-      Requests with a body are retried only after a connect failure (body not yet read).
-    - `upstreams[].healthCheck.active`: `{"path": "/healthz", "host": null, "intervalMs": 5000,
-    "timeoutMs": 1000, "healthyThreshold": 2, "unhealthyThreshold": 3, "statuses": [200..299]}`.
-    - `upstreams[].healthCheck.passive`: `{"consecutiveFailures": 5, "ejectionMs": 30000,
-    "maxEjectionPercent": 50}`.
-    - `upstreams[].circuitBreaker`: `{"windowSeconds": 10, "minCalls": 20, "failureRatePercent": 50,
-    "slowCallMs": 0, "slowCallRatePercent": 100, "openMs": 30000, "halfOpenCalls": 3,
-    "failureStatuses": [502, 503, 504]}`. Open → 503.
-    - `upstreams[].clientCert`: `{"certFile", "keyFile"}` PEM, `scheme: https` only (mTLS to targets).
-    - With no target available the upstream balances over all targets (panic mode, warn log).
-- `cachePurges`: `[{"id", "routeId" | "tag", "issuedAt"}]` (etcd: `policies/cache-purge/{id}`); cached
-  entries stored before `issuedAt` for that route or tag are treated as misses (ADR 0019). ≤ 10,000.
+- Every route, service and upstream field, with defaults, ranges and behaviour, is on its object page:
+  [route](../config/route.md) (matching, priority, tenants),
+  [service](../config/service.md) (timeout inheritance, [retries](../config/service.md#retries)),
+  [upstream](../config/upstream.md) (load balancing, TLS and mTLS, pools, health checks, circuit breaker, panic mode).
+  The resilience features are all opt-in (ADR 0017).
+- `cachePurges` (etcd: `policies/cache-purge/{id}`): see [cache → Purge](../plugins/cache.md#purge) (ADR 0019).
 
 ## Errors seen by clients
 
@@ -198,7 +177,7 @@ file, then rename). A change that fails to parse, validate or compile is logged
 unless that upstream's connection settings or targets changed; changed or removed pools are retired
 gracefully (in-flight requests complete, up to 30 s).
 
-## etcd source (M3)
+## etcd source
 
 With `GW_ETCD_ENDPOINTS` set, the gateway reads the keyspace in `docs/architecture/etcd-keys.md`. The
 objects are the same as in the file document above, one envelope per key. The behaviour (ADR 0014):

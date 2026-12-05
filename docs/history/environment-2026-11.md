@@ -1,4 +1,7 @@
-# Environment report
+# Environment report (2026-11)
+
+> **Historical, not maintained.** A snapshot of the development host and toolchain taken at M0/M1. The current
+> toolchain requirements are in [`CLAUDE.md`](../../CLAUDE.md). Per-milestone versions are in [`PROGRESS.md`](../../PROGRESS.md).
 
 Inspected 2026-11-18 on the development host. Re-run the commands at the bottom when the host changes.
 

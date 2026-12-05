@@ -218,7 +218,7 @@ startup logs.
 
 A gateway is up but not ready: it has no snapshot. This happens at first boot with etcd unreachable and no LKG.
 
-- Check `/configz` and the logs. Read [configuration](configuration.md#etcd-source-m3).
+- Check `/configz` and the logs. Read [configuration](configuration.md#etcd-source).
 
 ### GatewayConfigStale
 

@@ -18,7 +18,7 @@ Resume rule: read `CLAUDE.md` and this file, then continue from the last green m
 
 ## M0 results
 
-- `docs/environment.md`, `docs/architecture/{overview,etcd-keys,risks}.md`, ADRs 0001–0009 written.
+- `docs/environment.md` (now `docs/history/environment-2026-11.md`), `docs/architecture/{overview,etcd-keys,risks}.md`, ADRs 0001–0009 written.
 - ADRs 0007, 0008, 0009 are Proposed; they are decided in M1 (0007, 0009) and M10 (0008).
 - Exit check: files present and committed. No code in M0.
 
@@ -677,6 +677,17 @@ Not in M9:
 - BLOCKED: running the guides end to end (Compose readiness, the user-guide `curl` walkthrough, sign-in) and
   `deployment/kubernetes/validate.sh`. The Docker Desktop daemon hung after the image build: containers stayed
   in `Created`, and `docker run` and `docker info` did not return. Re-run once Docker is restarted.
+
+## Docs: audit and index (2026-12-06)
+
+- `docs/README.md`: index with the reading order (overview → architecture → configuration → deployment → operations).
+- Archived to `docs/history/`: the original build spec (was `API Gateway Engineering Prompt.md` at the root) and
+  `docs/environment.md` (now `environment-2026-11.md`). `docs/guides/configuration.md` → `configure-with-files.md`.
+- Duplicates removed: the field bullets in `operations/configuration.md` (now on the `config/` pages, plus the
+  cache-purge limit and consistent-hash vnodes moved there) and the change-set steps in `operations/admin-console.md`
+  (in the user guide).
+- Threat model extended to the control plane and console; risk register sorted, R11 updated.
+- No paths referenced from alert rules, manifests or code changed.
 
 ## Known blockers
 

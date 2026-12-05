@@ -55,7 +55,7 @@ L1 size is process-wide: `GW_CACHE_MAX_BYTES`.
 ## Purge
 
 Add a `cachePurges` entry (`policies/cache-purge/{id}`): `{"id", "routeId" | "tag", "issuedAt"}`. Entries
-stored before `issuedAt` are treated as misses.
+stored before `issuedAt` for that route or tag are treated as misses. At most 10,000 purge entries.
 
 Source: [`CachePluginFactory`](../../gateway-plugins/src/main/java/apigw/plugins/cache/CachePluginFactory.java),
 `ResponseCache`, `CachedResponse` · [schema](../../config-model/src/main/resources/schemas/plugins/cache.json)

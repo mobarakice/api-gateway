@@ -2,7 +2,7 @@
 
 The gateway reads configuration from one source, builds an immutable `Snapshot`, and swaps it in with one
 volatile write. Requests only read the current snapshot. To write configuration, see the
-[how-to](../guides/configuration.md). Decisions: [ADR 0011](../adr/0011-snapshot-and-plugin-chains.md),
+[how-to](../guides/configure-with-files.md). Decisions: [ADR 0011](../adr/0011-snapshot-and-plugin-chains.md),
 [ADR 0014](../adr/0014-config-worker.md), [ADR 0020](../adr/0020-control-plane.md).
 
 ## Boot
@@ -160,4 +160,4 @@ stateDiagram-v2
 | LKG write fails | `applyWorkingCopy` | Warning; the new snapshot still serves |
 
 Check the result at `/configz` on the status port, or `GET /admin/v1/gateways`. State and `/readyz` values:
-[configuration reference](../operations/configuration.md#etcd-source-m3).
+[configuration reference](../operations/configuration.md#etcd-source).

@@ -17,7 +17,7 @@ When the stack is running, continue with the [user guide](user-guide.md).
 - About 10 GB of free disk space for the build stages and images.
 - Build on the architecture you will run on (arm64 or amd64). A cross-architecture build runs the GraalVM
   builder under emulation, which is very slow.
-- For JVM images only: the GraalVM 25 JDK on the host (see [`docs/environment.md`](../environment.md)).
+- For JVM images only: the GraalVM 25 JDK on the host (tested versions: [environment report](../history/environment-2026-11.md)).
 
 ## 2. Images
 

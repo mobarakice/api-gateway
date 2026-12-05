@@ -1,3 +1,7 @@
+> **Historical, not maintained.** This is the original build specification the project was started from (M0, 2026-11-18).
+> The rules in force are in [`CLAUDE.md`](../../CLAUDE.md), and status is in [`PROGRESS.md`](../../PROGRESS.md). Paths here may be out of date:
+> `docs/environment.md` is now [`environment-2026-11.md`](environment-2026-11.md), and `docs/performance/results.md` (M10) is not written yet.
+
 You are the lead engineer on a custom, production-oriented API gateway written in Java and compiled with GraalVM Native Image. You will design it, build it, test it, benchmark it, and document it in this repository. Deliver working, compiled, tested code, not recommendations or snippets.
 
 The system has four parts in one repository:

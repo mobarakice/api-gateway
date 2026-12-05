@@ -13,7 +13,7 @@ Logging must be structured JSON via SLF4J, asynchronous with a bounded buffer so
 ## What M1 showed
 - With Logback, `nativeCompile` fails. Netty initialises some classes at build time, `io.netty.channel.nio.AbstractNioChannel` among them, and they cache an SLF4J logger, which puts a `ch.qos.logback.classic.Logger` into the image heap.
 - Making Logback build-time initialised would parse its configuration at build time. That freezes `GW_LOG_LEVEL` and the appenders into the binary.
-- The reachability-metadata route needs GraalVM 25.0.1 or newer (see `docs/environment.md`).
+- The reachability-metadata route needs GraalVM 25.0.1 or newer (see `docs/history/environment-2026-11.md`).
 
 ## Decision
 Option 3, implemented in `gateway-observability` (`apigw.observability.logging`):

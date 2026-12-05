@@ -62,7 +62,7 @@ otherwise).
 | `round-robin`          | Rotation; ignores `weight`                                                                    |
 | `weighted-round-robin` | Smooth rotation by `weight`                                                                   |
 | `least-requests`       | Picks two targets at random, takes the one with fewer in-flight requests per weight           |
-| `consistent-hash`      | Same `hashKey` value goes to the same target; falls back to client IP if the header is absent |
+| `consistent-hash`      | Same `hashKey` value goes to the same target (160 virtual nodes per weight unit); falls back to client IP if the header is absent |
 
 ## `pool`
 

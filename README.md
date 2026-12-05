@@ -20,26 +20,15 @@ curl -i http://localhost:8080/                                  # gateway (503 u
 
 | Guide | For |
 |---|---|
-| [How to configure](docs/guides/configuration.md) | File or etcd source, a first route, plugins, consumers, troubleshooting |
+| [Configure with a file](docs/guides/configure-with-files.md) | JSON config file (dev/tests), a first route, plugins, consumers, mapping to etcd, troubleshooting |
 | [Deploying with Docker](docs/guides/deploy-docker.md) | The Compose dev stack, images, and running containers in your own environment |
 | [Deploying on Kubernetes](docs/guides/deploy-kubernetes.md) | Kustomize overlays, secrets, first config, exposure, day-2 operations, kind |
 | [User guide](docs/guides/user-guide.md) | Sign-in, change sets, and configuring upstreams, services, routes, plugins and consumers (console + Admin API) |
 
-## Reference
+## Documentation
 
-- Architecture: [`docs/architecture/`](docs/architecture/overview.md), decisions in [`docs/adr/`](docs/adr/)
-  - [request flow](docs/architecture/request-flow.md)
-  - [plugin execution](docs/architecture/plugin-execution.md)
-  - [how configuration is loaded and updated](docs/architecture/config-lifecycle.md)
-- Operations:
-  - [gateway configuration](docs/operations/configuration.md)
-  - [control plane](docs/operations/control-plane.md)
-  - [admin console](docs/operations/admin-console.md)
-  - [Kubernetes](docs/operations/kubernetes.md)
-  - [observability](docs/operations/observability.md)
-  - [etcd backup/restore](docs/operations/etcd-backup-restore.md)
+Full index with the recommended reading order: [`docs/README.md`](docs/README.md). It goes from overview to
+architecture, configuration, deployment and operations.
+
 - Admin API: [`docs/api/admin-v1.yaml`](docs/api/admin-v1.yaml) (OpenAPI)
-- Configuration objects: [route](docs/config/route.md), [service](docs/config/service.md), [upstream](docs/config/upstream.md)
-- Plugins: [one page per plugin](docs/plugins/README.md), [writing a plugin](docs/plugins/authoring.md)
-- Security: [`docs/security/threat-model.md`](docs/security/threat-model.md)
 - Contributing / build commands: [`CLAUDE.md`](CLAUDE.md), status in [`PROGRESS.md`](PROGRESS.md)

@@ -36,26 +36,13 @@ Ports, all bound to 127.0.0.1:
 
 ## Day-to-day use
 
-1. **Pick or create a change set** in the header. Every edit is staged there; nothing reaches the gateways until it is
-   published.
-2. **Edit objects.** Routes, services, upstreams and consumers have structured forms. Plugin configuration forms are
-   generated from each plugin's JSON Schema, and the browser checks the same rules the server does. Fields without a
-   form control (timeouts, retries, health checks, and so on) are under **Other fields (JSON)**.
-3. **Issue API keys** on a consumer's page. The key is shown once; copy it then. Revoking a key is staged like any other
-   change.
-4. **Validate** the change set. This runs the gateway's own compiler over the result.
-5. **Publish** (publisher). The dialog shows the full diff, and you must confirm you reviewed it. The change is applied
-   in one transaction, and every gateway picks it up within seconds; **Gateways** shows any gateway that is behind.
-6. **Roll back** from **History** (publisher). This publishes the inverse of an entry. It is refused if a later publish
-   changed the same objects; roll that one back first.
+Every edit goes through a change set: create or pick one → stage edits → **Validate** → **Publish** (publisher) →
+**Roll back** from **History** if needed. Nothing reaches the gateways until it is published.
 
-Errors:
-
-- **412:** someone else changed the object since you loaded it. Reload it and stage your edit again.
-- **422:** each problem is shown on its field and in a summary at the top.
-
-Sessions: tokens are kept in memory only. Reloading the page signs you in again through the identity provider, usually
-without a prompt. **Sign out** ends the IdP session too.
+The full walkthrough, with the console and API forms of each step, is in the user guide:
+[sign-in and roles](../guides/user-guide.md#2-sign-in),
+[change-set workflow](../guides/user-guide.md#3-the-change-set-workflow),
+[errors](../guides/user-guide.md#5-errors-and-what-to-do) and [roll back](../guides/user-guide.md#6-roll-back).
 
 ## Configuration (production)
 

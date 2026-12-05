@@ -1,4 +1,4 @@
-# User guide: configuring the gateway
+# User guide: configuring through the console and Admin API
 
 This guide covers signing in and configuring upstreams, services, routes, plugins and consumers. Every task has
 two forms:
