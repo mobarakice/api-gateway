@@ -116,6 +116,7 @@ For anything in the request path or config worker, also run the native build and
   with `ValidationOnly` services: a plugin factory must not read gateway-local files or fetch
   anything when `PluginContext.validationOnly()` is true.
 - Validate value size and transaction op count before writing; etcd rejects oversized requests.
+- A changed route, service or upstream field, default or range updates `docs/config/`.
 - Key-schema changes need a versioned migration in `control-plane` and a bump of `meta/schema-version`.
 - Secrets: hash credentials; envelope-encrypt anything that must be recoverable. Never store plaintext.
   API keys: `credentials/{consumerId}/{id}` holds `keyId` + `sha256$salt$digest` (ADR 0015).
@@ -132,7 +133,8 @@ For anything in the request path or config worker, also run the native build and
   identity headers (`x-consumer-id`, `x-tenant-id`, ...) are set only there and always stripped inbound.
   Tenant routes must have one in their chain.
 - The gateway and the control plane validate against the same schema file. Change the schema and
-  you must update: validation tests, the plugin authoring doc, and any console form overrides.
+  you must update: validation tests, the plugin's doc page, and any console form overrides.
+- Each plugin has a page `docs/plugins/<name>.md` and a row in `docs/plugins/README.md`; update both with it.
 - Every new plugin needs unit tests, a JVM + native integration test, and a microbenchmark if it
   runs on every request.
 

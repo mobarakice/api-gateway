@@ -1,0 +1,68 @@
+# Route
+
+Says which requests match and which [service](service.md) receives them.
+Chain: **route** → [service](service.md) → [upstream](upstream.md).
+
+```json
+{
+   "id": "get-user",
+   "hosts": [
+      "api.example.com"
+   ],
+   "methods": [
+      "GET"
+   ],
+   "path": "/users/{id}",
+   "match": "template",
+   "serviceId": "users",
+   "timeouts": {
+      "firstByteMs": 3000
+   }
+}
+```
+
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| `id` | string | required | `[A-Za-z0-9][A-Za-z0-9._-]{0,127}`, unique |
+| `path` | string | required | Starts with `/`; no `//`, `?`, `#`, `%`, `.` or `..` segments |
+| `serviceId` | string | required | An existing service |
+| `match` | string | `prefix` | `prefix`, `exact`, `template` |
+| `hosts` | string[] | any | Lower case; `*.example.com` allowed |
+| `methods` | string[] | any | Upper case |
+| `headers` | object | none | Header names (case-insensitive) with exact values |
+| `query` | object | none | Parameters with exact values, compared as sent (still encoded) |
+| `priority` | integer | `0` | Higher wins |
+| `timeouts` | object | inherited | See [service](service.md#timeouts) |
+| `retries` | object | inherited | Replaces the service's [retries](service.md#retries) as a whole |
+| `plugins` | object[] | none | [Plugins](../plugins/README.md); override service and global ones by name |
+| `preserveHost` | boolean | `false` | Send the client's `Host` upstream instead of the target's |
+| `tenantId` | string | none | Only this tenant's principals; needs an auth plugin |
+
+## Path matching
+
+| `match` | `/users` or `/users/{id}` matches |
+|---|---|
+| `prefix` | `/users`, `/users/42`, not `/users-old` (segment-bounded) |
+| `exact` | `/users` only; `/users/` is a different path |
+| `template` | `/users/42`; each `{name}` is one whole, non-empty segment |
+
+Template parameters are available to `request-transform` and `authz`. The path sent upstream is the
+request path unchanged, unless [`request-transform`](../plugins/request-transform.md) rewrites it.
+
+## Which route wins
+1. Host: exact, then wildcard suffix, then routes without `hosts`. If nothing under one host group matches,
+   the next group is tried.
+2. Path, segment by segment: a literal segment beats a `{param}`, which beats a shorter prefix.
+3. Among routes ending at the same place: `exact` and `template` before `prefix`, then higher `priority`, then
+   more `headers` and `query` conditions, then declaration order.
+
+`priority` does not make a shorter path beat a longer one. Two routes with identical conditions and
+priority are rejected. No match is a 404, including a method mismatch. `GET` does not imply `HEAD` or
+`OPTIONS`.
+
+## Tenants
+A tenant route may use a shared (no `tenantId`) service or one of its own tenant, never another tenant's. A
+shared route may not use a tenant's service. The same applies between a service and its upstream.
+
+Source: [`Route`](../../config-model/src/main/java/apigw/model/Route.java), `ConfigValidator`, `RouteTrie`,
+`Router` · [ADR 0012](../adr/0012-routing.md)

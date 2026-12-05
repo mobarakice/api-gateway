@@ -17,17 +17,17 @@ client ──► route ──► service ──► upstream ──► targets (h
             └ plugins ─┘   + global plugins, + consumer overrides
 ```
 
-| Object | What it is |
-|---|---|
-| **Upstream** | A pool of targets with a load balancer and optional health checks, circuit breaker and TLS to targets |
-| **Service** | Points at one upstream. Holds timeouts, retries and plugins shared by its routes |
-| **Route** | Matches requests by host, method, path, headers and query, and sends them to a service. Most plugins are attached here |
-| **Plugin** | Authentication, authorization, traffic control or transformation. The config is checked against the plugin's JSON Schema |
-| **Global plugin** | A plugin that runs on every route |
-| **Plugin config** | A shared, named plugin configuration that routes reference with `configRef` |
-| **Consumer** | An API client: username, roles, attributes, credentials (API keys) and plugin overrides |
-| **Authorization policy** | An allow/deny rule evaluated by the `authz` plugin |
-| **Settings** | Global options: `upstreamAllowCidrs`, `trustedProxies`, `viaName`, `maxRequestBodyBytes` |
+| Object                   | What it is                                                                                                               |
+|--------------------------|--------------------------------------------------------------------------------------------------------------------------|
+| **Upstream**             | A pool of targets with a load balancer and optional health checks, circuit breaker and TLS to targets                    |
+| **Service**              | Points at one upstream. Holds timeouts, retries and plugins shared by its routes                                         |
+| **Route**                | Matches requests by host, method, path, headers and query, and sends them to a service. Most plugins are attached here   |
+| **Plugin**               | Authentication, authorization, traffic control or transformation. The config is checked against the plugin's JSON Schema |
+| **Global plugin**        | A plugin that runs on every route                                                                                        |
+| **Plugin config**        | A shared, named plugin configuration that routes reference with `configRef`                                              |
+| **Consumer**             | An API client: username, roles, attributes, credentials (API keys) and plugin overrides                                  |
+| **Authorization policy** | An allow/deny rule evaluated by the `authz` plugin                                                                       |
+| **Settings**             | Global options: `upstreamAllowCidrs`, `trustedProxies`, `viaName`, `maxRequestBodyBytes`                                 |
 
 When a plugin is configured at several levels, the most specific one wins: consumer > route > service > global.
 A consumer can only override plugins that are already in the route's chain.
@@ -48,12 +48,12 @@ Open the console (http://localhost:8280 locally) and click **Sign in**. You are 
 provider (Keycloak locally). The four local users and their passwords are in
 `deployment/docker/.local/e2e/users.json`.
 
-| Role | Can |
-|---|---|
-| `viewer` | Read everything except the audit log |
-| `editor` | Create change sets, stage edits, issue API keys, validate |
-| `publisher` | Everything an editor can, plus publish and roll back |
-| `admin` | Everything a publisher can, plus settings, certificates and audit |
+| Role        | Can                                                               |
+|-------------|-------------------------------------------------------------------|
+| `viewer`    | Read everything except the audit log                              |
+| `editor`    | Create change sets, stage edits, issue API keys, validate         |
+| `publisher` | Everything an editor can, plus publish and roll back              |
+| `admin`     | Everything a publisher can, plus settings, certificates and audit |
 
 - Your role is shown next to your name in the header.
 - Tokens are kept in memory only. Reloading the page signs you in again, usually without a prompt.
@@ -164,6 +164,8 @@ api -X PUT "$API/settings?changeset=$CS" -d '{"spec":{"upstreamAllowCidrs":["10.
 
 ### 4.2 Upstream
 
+All fields: [upstream](../config/upstream.md), [service](../config/service.md), [route](../config/route.md).
+
 **Console:** go to **Upstreams** → **New upstream**, set ID `echo`, and click **Add target** (host `echo`, port `8080`).
 Pick a **Balancer**, then click **Stage upstream**. Health checks, the circuit breaker, pool limits and TLS are
 under **Other fields (JSON)**.
@@ -179,16 +181,17 @@ api -X PUT "$API/upstreams/echo?changeset=$CS" -d '{"spec":{
 ```
 
 - **Balancers:**
-  - `round-robin` (the default);
-  - `weighted-round-robin`;
-  - `least-requests`;
-  - `consistent-hash`, with `hashKey` set to `ip` or `header:<name>`.
+    - `round-robin` (the default);
+    - `weighted-round-robin`;
+    - `least-requests`;
+    - `consistent-hash`, with `hashKey` set to `ip` or `header:<name>`.
 - **TLS to the targets:** `scheme: https`. Add `caFile` for a private CA, and `clientCert` for mTLS.
 - **All fields:** [configuration → Config document](../operations/configuration.md#config-document).
 
 ### 4.3 Service
 
-**Console:** go to **Services** → **New service**, set ID `users`, set **Upstream** to `echo`, and click **Stage service**.
+**Console:** go to **Services** → **New service**, set ID `users`, set **Upstream** to `echo`, and click **Stage service
+**.
 
 **API:**
 
@@ -224,11 +227,11 @@ api -X PUT "$API/routes/users?changeset=$CS" -d '{"spec":{
 }}'
 ```
 
-| `match` | `path` example | Matches |
-|---|---|---|
-| `prefix` (default) | `/users` | `/users`, `/users/42`. It does **not** match `/users-old`, because prefixes are segment-bounded |
-| `exact` | `/users` | `/users` only |
-| `template` | `/users/{id}` | `/users/42`. Each `{name}` matches exactly one segment |
+| `match`            | `path` example | Matches                                                                                         |
+|--------------------|----------------|-------------------------------------------------------------------------------------------------|
+| `prefix` (default) | `/users`       | `/users`, `/users/42`. It does **not** match `/users-old`, because prefixes are segment-bounded |
+| `exact`            | `/users`       | `/users` only                                                                                   |
+| `template`         | `/users/{id}`  | `/users/42`. Each `{name}` matches exactly one segment                                          |
 
 - Leaving `hosts` empty matches any host. `*.example.com` is allowed.
 - Among equal matches, the higher `priority` wins.
@@ -299,26 +302,27 @@ api -X PUT "$API/global-plugins/cors?changeset=$CS" -d '{"spec":{"enabled":true,
 
 #### Built-in plugins
 
-| Plugin | Purpose |
-|---|---|
-| `jwt` | Validate bearer JWTs (OIDC discovery, JWKS, inline keys). Sets the principal |
-| `key-auth` | API keys issued to consumers (`<keyId>.<secret>`). Sets the principal |
-| `authz` | RBAC/ABAC allow/deny policies, evaluated after authentication |
-| `ip-restriction` | Allow/deny CIDRs based on the real client IP |
-| `request-size-limit` | Cap request body size per route |
-| `cors` | CORS preflight and response headers |
-| `headers` | Add, set or remove request and response headers |
-| `request-transform` | Rewrite the path, query or headers before proxying |
-| `rate-limit` | Token bucket, fixed window or sliding window. Local, or global via Redis |
-| `cache` | HTTP response cache: L1 in memory, L2 in Redis (optional) |
+| Plugin               | Purpose                                                                      |
+|----------------------|------------------------------------------------------------------------------|
+| `jwt`                | Validate bearer JWTs (OIDC discovery, JWKS, inline keys). Sets the principal |
+| `key-auth`           | API keys issued to consumers (`<keyId>.<secret>`). Sets the principal        |
+| `authz`              | RBAC/ABAC allow/deny policies, evaluated after authentication                |
+| `ip-restriction`     | Allow/deny CIDRs based on the real client IP                                 |
+| `request-size-limit` | Cap request body size per route                                              |
+| `cors`               | CORS preflight and response headers                                          |
+| `headers`            | Add, set or remove request and response headers                              |
+| `request-transform`  | Rewrite the path, query or headers before proxying                           |
+| `rate-limit`         | Token bucket, fixed window or sliding window. Local, or global via Redis     |
+| `cache`              | HTTP response cache: L1 in memory, L2 in Redis (optional)                    |
 
-For every option, see [plugin reference](../plugins/authoring.md).
+For every option, see the [plugin pages](../plugins/README.md).
 
 ### 4.6 Consumers and API keys
 
 **Console:**
 
-1. Go to **Consumers** → **New consumer**, set ID `acme`, **Username** `acme`, and optionally **Roles** and **Attributes**.
+1. Go to **Consumers** → **New consumer**, set ID `acme`, **Username** `acme`, and optionally **Roles** and **Attributes
+   **.
    Click **Stage consumer**.
 2. On the consumer's page, under **Credentials**, click **Generate API key**. **Copy the key now**: only a salted
    hash is stored, so it can never be shown again.
@@ -327,7 +331,7 @@ For every option, see [plugin reference](../plugins/authoring.md).
 **API:**
 
 ```bash
-api -X PUT "$API/consumers/acme?changeset=$CS" -d '{"spec":{"username":"acme","roles":["orders:read"]}}'
+api -X PUT "$API/consumers/acme?changeset=$CS" -d '{"spec":{"username":"acme","roles":["orders.read"]}}'
 api -X POST "$API/consumers/acme/credentials?changeset=$CS" -d '{"type":"api-key"}'   # → {"id","keyId","apiKey"}; apiKey shown once
 ```
 
@@ -339,10 +343,10 @@ curl -i -H 'x-api-key: <apiKey>' http://localhost:8080/users     # 200; rate-lim
 ```
 
 - **Rotating a key:**
-  1. Generate a new key.
-  2. Hand it to the client.
-  3. Revoke the old one (**Stage revoke of <id>**, or `DELETE /consumers/acme/credentials/{id}` with `If-Match`).
-  4. Publish.
+    1. Generate a new key.
+    2. Hand it to the client.
+    3. Revoke the old one (**Stage revoke of <id>**, or `DELETE /consumers/acme/credentials/{id}` with `If-Match`).
+    4. Publish.
 - **Consumer overrides:** use **Plugin overrides** on a consumer, for example a higher `rate-limit` for one
   partner. Overrides apply only to plugins that are already in the route's chain.
 - **Identity headers:** after authentication, the gateway sets `x-consumer-id` (and `x-tenant-id` for tenant
@@ -352,45 +356,45 @@ curl -i -H 'x-api-key: <apiKey>' http://localhost:8080/users     # 200; rate-lim
 ### 4.7 Authorization and tenants
 
 1. Create **Authorization policies**, for example: effect `allow`, routes `users`, methods `GET`, subjects
-   roles `orders:read`.
+   roles `orders.read`.
 2. Add `{"name": "authz", "config": {"policies": ["<policy-id>"]}}` to the route, after an authenticating plugin.
 
 Any matching deny wins. Without a matching allow, the result is 403, or 401 if the request is unauthenticated.
 
 Routes, services, upstreams and consumers can carry a `tenantId`. A tenant route must have an authenticating
 plugin in its chain. Details: [ADR 0016](../adr/0016-authorization-tenants-and-consumer-precedence.md) and the
-[plugin reference](../plugins/authoring.md).
+[`authz` page](../plugins/authz.md).
 
 ### 4.8 Other objects
 
-| Console page | Use |
-|---|---|
-| **Revoked tokens** | Reject a JWT by `jti` until it expires |
-| **Cache purges** | Invalidate cached responses by route or tag (`cache-tag` response header) |
+| Console page             | Use                                                                               |
+|--------------------------|-----------------------------------------------------------------------------------|
+| **Revoked tokens**       | Reject a JWT by `jti` until it expires                                            |
+| **Cache purges**         | Invalidate cached responses by route or tag (`cache-tag` response header)         |
 | **Certificates** (admin) | References to TLS key material held outside etcd. Private keys are never accepted |
 
 ## 5. Errors and what to do
 
 Admin API errors use RFC 9457 problem bodies.
 
-| Status | Meaning | Fix |
-|---|---|---|
-| 401 | Missing, expired or wrong-audience token | Sign in again or get a new token |
-| 403 | Your role does not allow this | Ask for a higher role (see §2) |
-| 409 | The change set itself changed (another tab or user) | Reload the change set |
-| 412 | Someone published a change to this object after you loaded it. `conflicts` lists the keys | Reload the object and stage your edit again |
-| 422 | Validation failed. `errors[].path` names the field, for example `routes/users.spec.path` | Fix the field. The console highlights it |
-| 428 | `If-Match` is missing on an update or delete | Send the object's current `ETag` |
+| Status | Meaning                                                                                   | Fix                                         |
+|--------|-------------------------------------------------------------------------------------------|---------------------------------------------|
+| 401    | Missing, expired or wrong-audience token                                                  | Sign in again or get a new token            |
+| 403    | Your role does not allow this                                                             | Ask for a higher role (see §2)              |
+| 409    | The change set itself changed (another tab or user)                                       | Reload the change set                       |
+| 412    | Someone published a change to this object after you loaded it. `conflicts` lists the keys | Reload the object and stage your edit again |
+| 422    | Validation failed. `errors[].path` names the field, for example `routes/users.spec.path`  | Fix the field. The console highlights it    |
+| 428    | `If-Match` is missing on an update or delete                                              | Send the object's current `ETag`            |
 
 Gateways return generic problem bodies with a request ID to clients, and never expose upstream details:
 
-| Status | Cause |
-|---|---|
-| 404 | No route |
-| 413 | Body too large |
-| 502 | Upstream connect or protocol failure |
-| 503 | No config, pool queue full, or circuit open |
-| 504 | Timeout |
+| Status | Cause                                       |
+|--------|---------------------------------------------|
+| 404    | No route                                    |
+| 413    | Body too large                              |
+| 502    | Upstream connect or protocol failure        |
+| 503    | No config, pool queue full, or circuit open |
+| 504    | Timeout                                     |
 
 Full table: [configuration → Errors seen by clients](../operations/configuration.md#errors-seen-by-clients).
 
