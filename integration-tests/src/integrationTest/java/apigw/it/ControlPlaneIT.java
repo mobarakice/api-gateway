@@ -90,6 +90,7 @@ class ControlPlaneIT {
                 "CP_ETCD_PREFIX", PREFIX));
         cpMetricsPort = Ports.free();
         cpEnv.put("CP_METRICS_PORT", Integer.toString(cpMetricsPort));
+        cpEnv.put("CP_REVOCATION_SWEEP_SECONDS", "1");
         cpEnv.putAll(Map.of("CP_OIDC_ISSUER", ISS, "CP_OIDC_AUDIENCE", "admin-api", "CP_OIDC_ALGORITHMS", "RS256",
                 "CP_OIDC_JWKS_FILE", jwks.toString(), "CP_AUDIT_FILE", auditFile.toString()));
         base = "https://127.0.0.1:" + port + "/admin/v1/";
@@ -392,6 +393,30 @@ class ControlPlaneIT {
         assertThat(call("GET", "audit", as("admin"), null).raw()).contains("\"action\":\"publish\"")
                 .contains("\"subject\":\"publisher@it\"");
         assertThat(call("DELETE", "changesets/" + cs, as("editor"), null).status()).isEqualTo(204);
+    }
+
+    @Test
+    @Order(8)
+    void expiredRevocationsAreRemovedByTheSweeperThroughHistory() throws Exception {
+        Instant now = Instant.now();
+        String cs = changeSet("revocations");
+        // Past expiresAt + 300 s grace: due; an hour ahead: kept.
+        put(cs, "policies/revoked-tokens/old", "{\"jti\":\"j-old\",\"expiresAt\":\""
+                + now.minusSeconds(600).truncatedTo(java.time.temporal.ChronoUnit.SECONDS) + "\"}", "editor");
+        put(cs, "policies/revoked-tokens/live", "{\"jti\":\"j-live\",\"expiresAt\":\""
+                + now.plusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.SECONDS) + "\"}", "editor");
+        R p = publish(cs);
+        assertThat(p.status()).as(p.raw()).isEqualTo(200);
+        long deadline = System.nanoTime() + WAIT.toNanos();
+        while (call("GET", "policies/revoked-tokens/old", as("viewer"), null).status() != 404) {
+            assertThat(System.nanoTime()).as("sweeper removed the entry; output:\n" + String.join("\n", cp.output()))
+                    .isLessThan(deadline);
+            Thread.sleep(200);
+        }
+        assertThat(call("GET", "policies/revoked-tokens/live", as("viewer"), null).status()).isEqualTo(200);
+        R history = call("GET", "history", as("viewer"), null);
+        assertThat(history.raw()).contains("Expire 1 revoked token").contains("system:revocation-sweeper");
+        assertThat(Files.readString(auditFile)).contains("system:revocation-sweeper");
     }
 
     @Test

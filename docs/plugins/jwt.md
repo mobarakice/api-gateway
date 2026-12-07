@@ -68,6 +68,18 @@ Set exactly one key source per issuer.
   A token tenant that differs from its consumer's tenant is rejected.
 - Skipped if an earlier plugin already authenticated.
 
+## Revoking a token
+
+Open **Revoked tokens → New** in the console and paste the JWT. The console decodes it in the browser
+(the signature is not checked) and stages `{jti, issuer, expiresAt}` from its `jti`, `iss` and `exp` claims,
+under the ID `sha256hex(token)`. The token itself is never sent or stored. A token without `jti` cannot be
+revoked this way; rotate the issuer's key instead. Through the Admin API, `PUT policies/revoked-tokens/{id}`
+with the same spec.
+
+A revocation applies until `expiresAt` plus 300 s (the maximum `clockSkewSeconds`), so a revoked token is never
+accepted inside the skew window. After that, the control plane deletes the entry automatically
+(`CP_REVOCATION_SWEEP_SECONDS`, [ADR 0026](../adr/0026-revocation-sweeper.md)).
+
 Source: [`JwtPluginFactory`](../../gateway-plugins/src/main/java/apigw/plugins/jwt/JwtPluginFactory.java),
 `JwtPlugin`, `JwtVerifier`, `OidcKeySources` ·
 [schema](../../config-model/src/main/resources/schemas/plugins/jwt.json)

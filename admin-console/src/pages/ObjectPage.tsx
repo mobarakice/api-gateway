@@ -12,6 +12,7 @@ import { ObjectForm } from '../forms/ObjectForm';
 import { kindBySlug, type KindDef } from '../kinds';
 import { can } from '../roles';
 import { isObject } from '../schema/model';
+import { JwtRevokeInput } from '../revoke/JwtRevokeInput';
 import { Credentials } from './Credentials';
 import { NotFound } from './NotFound';
 
@@ -90,6 +91,8 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [done, setDone] = useState<string | undefined>();
   const [localErrors, setLocalErrors] = useState(new Map<string, string[]>());
+  const [jwtError, setJwtError] = useState<string | undefined>();
+  const fromJwt = p.isNew && kind.idFromJwt === true;
 
   const id = p.isNew ? newId : p.id;
   const key = p.isNew ? (newId ? `${kind.collection}/${newId}` : undefined) : p.key_;
@@ -102,7 +105,11 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
   const submit = (e: SyntheticEvent) => {
     e.preventDefault();
     const local = new Map<string, string[]>();
-    if (p.isNew && (newId === undefined || !ID_PATTERN.test(newId))) {
+    if (fromJwt) {
+      if (newId === undefined) {
+        local.set('token', [jwtError ?? 'required: paste the JWT to revoke']);
+      }
+    } else if (p.isNew && (newId === undefined || !ID_PATTERN.test(newId))) {
       local.set('id', ['required: letters, digits, ".", "_" or "-", starting with a letter or digit (max 128)']);
     }
     setLocalErrors(local);
@@ -158,7 +165,17 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
         </p>
       )}
       <form onSubmit={submit} noValidate>
-        {p.isNew && (
+        {fromJwt && (
+          <JwtRevokeInput disabled={disabled} errors={errors.get('token') ?? (jwtError ? [jwtError] : undefined)}
+            onChange={(d, err) => {
+              setNewId(d?.id);
+              setSpec(d?.spec ?? {});
+              setJwtError(err);
+              setLocalErrors(new Map());
+              setDone(undefined);
+            }} />
+        )}
+        {p.isNew && !fromJwt && (
           <TextInput label={kind.idIsPlugin ? 'Plugin name (ID)' : 'ID'} required value={newId} errors={errors.get('id')}
             disabled={disabled} maxLength={128} onChange={setNewId}
             hint={kind.idIsPlugin ? "The global plugin's ID is the plugin name, e.g. cors."
@@ -168,8 +185,10 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
           <TextInput label="Tenant" value={tenantId} errors={errors.get('tenantId')} disabled={disabled}
             hint="Optional. Tenant-scoped objects are isolated from other tenants." onChange={setTenantId} />
         )}
-        <ObjectForm kind={kind} id={id} spec={spec} errors={errors} disabled={disabled}
-          onChange={(s) => { setSpec(s); setDone(undefined); }} />
+        {!fromJwt && (
+          <ObjectForm kind={kind} id={id} spec={spec} errors={errors} disabled={disabled}
+            onChange={(s) => { setSpec(s); setDone(undefined); }} />
+        )}
         {canWrite && (
           <div className="actions">
             <button type="submit" className="btn btn-primary" disabled={disabled}>Stage {kind.singular}</button>

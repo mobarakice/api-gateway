@@ -85,6 +85,9 @@ main:focus { outline: none; }
 .muted, .hint { color: var(--muted); }
 .hint { margin: 0.1rem 0 0.3rem; font-size: 0.875rem; }
 .crumbs { margin: 0 0 0.25rem; }
+.derived { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0 0 1rem; }
+.derived dt { font-weight: 600; }
+.derived dd { margin: 0; overflow-wrap: anywhere; }
 .splash { max-width: 32rem; margin: 15vh auto; padding: 0 1rem; text-align: center; }
 .login-form { text-align: left; max-width: 22rem; margin: 1.5rem auto 0; }
 .login-form .btn { width: 100%; }

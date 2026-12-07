@@ -199,6 +199,32 @@ test('publisher rolls the change back and the gateways drop the route', async ({
   await untilGateways(`/${ids.route}`, 404);
 });
 
+test('editor revokes a token by pasting the JWT; only its hash and claims are staged', async ({ browser }) => {
+  const { page } = await session(browser, 'editor');
+  await page.goto('/changesets');
+  const cs = await newChangeSet(page, `e2e revoke ${run}`);
+  const b64url = (s: string) => Buffer.from(s).toString('base64url');
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const token = `${b64url('{"alg":"RS256","typ":"JWT"}')}.${b64url(JSON.stringify(
+    { jti: `e2e-jti-${run}`, iss: 'https://idp.e2e', exp }))}.${b64url('sig')}`;
+  const id = (await import('node:crypto')).createHash('sha256').update(token).digest('hex');
+  await page.goto('/objects/revoked-tokens/new');
+  await expect(page.getByLabel(/^ID \*/)).toHaveCount(0);
+  await page.getByLabel(/^JWT \*/).fill(`Bearer ${token}`);
+  await expect(page.getByText(id)).toBeVisible();
+  await expect(page.getByText(`e2e-jti-${run}`)).toBeVisible();
+  await expectAccessible(page, 'revoke token from JWT');
+  await page.getByRole('button', { name: 'Stage revoked token' }).click();
+  await page.waitForURL(`**/objects/revoked-tokens/${id}`);
+  await page.goto(`/changesets/${cs}`);
+  await expect(page.getByText(`policies/revoked-tokens/${id}`)).toBeVisible();
+  expect(await page.content()).not.toContain(token);
+  // Leave nothing behind for the next run.
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await page.getByRole('dialog', { name: 'Discard this change set?' }).getByRole('button', { name: 'Discard' }).click();
+  await page.waitForURL(/\/changesets$/);
+});
+
 test('admin sees the audit trail and no page reported a CSP violation', async ({ browser }) => {
   const { page } = await session(browser, 'admin');
   await page.goto('/audit');

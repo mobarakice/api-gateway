@@ -166,6 +166,17 @@ public final class Publisher {
         });
     }
 
+    /**
+     * Publishes a change set built by the control plane itself (never stored as a draft), with the same
+     * compares, dry run, history entry and audit event as an admin publish.
+     */
+    public Future<Published> publishInternal(ChangeSet cs, Actor actor) {
+        if (cs.ops().isEmpty()) {
+            return Future.failedFuture(ApiException.invalid(List.of(new ConfigError("ops", "nothing to publish"))));
+        }
+        return attempt(cs, -1, actor, null, 1);
+    }
+
     private Future<Published> attempt(ChangeSet cs, long csRevision, Actor actor, Long rollbackOf, int n) {
         String action = rollbackOf == null ? "publish" : "rollback";
         return kv.all(readPrefixes).compose(all -> {

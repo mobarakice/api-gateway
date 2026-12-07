@@ -28,7 +28,8 @@ import org.slf4j.LoggerFactory;
  */
 public record CpConfig(String bindHost, int port, Optional<Path> tlsCert, Optional<Path> tlsKey,
         EtcdClientConfig etcd, String prefix, Auth auth, List<Cidr> trustedProxies,
-        Optional<Path> auditFile, int auditWindow, Limits limits, Set<String> corsOrigins, int metricsPort) {
+        Optional<Path> auditFile, int auditWindow, Limits limits, Set<String> corsOrigins, int metricsPort,
+        Duration revocationSweep) {
 
     private static final Logger LOG = LoggerFactory.getLogger(CpConfig.class);
 
@@ -82,7 +83,8 @@ public record CpConfig(String bindHost, int port, Optional<Path> tlsCert, Option
         return new CpConfig(host, port, cert, key, etcd, prefix, auth, List.copyOf(proxies),
                 opt(env, "CP_AUDIT_FILE").map(Path::of),
                 integer(env, "CP_AUDIT_WINDOW", 1000, 10, 100_000), limits, corsOrigins(env),
-                integer(env, "CP_METRICS_PORT", 9902, 0, 65535));
+                integer(env, "CP_METRICS_PORT", 9902, 0, 65535),
+                Duration.ofSeconds(integer(env, "CP_REVOCATION_SWEEP_SECONDS", 600, 0, 86_400)));
     }
 
     private static Auth auth(Map<String, String> env) {

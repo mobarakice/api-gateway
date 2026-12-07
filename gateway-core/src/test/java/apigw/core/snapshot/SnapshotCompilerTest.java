@@ -116,6 +116,26 @@ class SnapshotCompilerTest {
     }
 
     @Test
+    void revocationsOutliveTheTokenByTheSkewGraceAndExpiredOnesAreDropped() throws Exception {
+        java.time.Instant now = java.time.Instant.parse("2026-12-01T00:00:00Z");
+        String json = "{\"schemaVersion\":1,\"revision\":3,\"settings\":{\"upstreamAllowCidrs\":[\"127.0.0.0/8\"]},"
+                + "\"revokedTokens\":["
+                + "{\"id\":\"live\",\"jti\":\"j-live\",\"expiresAt\":\"2026-12-01T01:00:00Z\"},"
+                + "{\"id\":\"skew\",\"jti\":\"j-skew\",\"expiresAt\":\"2026-11-30T23:58:00Z\"},"
+                + "{\"id\":\"gone\",\"jti\":\"j-gone\",\"expiresAt\":\"2026-11-30T23:55:00Z\"}]}";
+        Snapshot s = new SnapshotCompiler(REGISTRY, apigw.core.plugin.PluginServices.NONE,
+                java.time.Clock.fixed(now, java.time.ZoneOffset.UTC))
+                .compile(ConfigDecoder.decode(json.getBytes(StandardCharsets.UTF_8)));
+        apigw.core.auth.SecurityIndex sec = s.security();
+        assertThat(sec.isRevoked("j-live", "any", now)).isTrue();
+        // Expired two minutes ago, but a JWT with clock skew may still be accepted: stays revoked.
+        assertThat(sec.isRevoked("j-skew", "any", now)).isTrue();
+        assertThat(sec.isRevoked("j-skew", "any", now.plusSeconds(181))).isFalse();
+        // Past expiresAt + grace at compile time: not indexed at all.
+        assertThat(sec.isRevoked("j-gone", "any", now.minusSeconds(60))).isFalse();
+    }
+
+    @Test
     void holderPublishesAtomically() throws Exception {
         SnapshotHolder holder = new SnapshotHolder();
         assertThat(holder.current()).isNull();

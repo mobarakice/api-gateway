@@ -26,6 +26,8 @@ export interface KindDef {
   tenant: boolean;
   /** The id is the plugin name (global plugins). */
   idIsPlugin?: boolean;
+  /** New objects are created from a pasted JWT: id = sha256(token), spec from its claims (revoked tokens). */
+  idFromJwt?: boolean;
   fields: FieldDef[];
   columns: { label: string; value: (o: StoredObject) => string }[];
   intro: string;
@@ -148,7 +150,9 @@ export const KINDS: KindDef[] = [
   },
   {
     slug: 'revoked-tokens', collection: 'policies/revoked-tokens', label: 'Revoked tokens', singular: 'revoked token',
-    writeRole: 'editor', tenant: false, intro: 'JWT IDs that gateways reject until they expire.',
+    writeRole: 'editor', tenant: false, idFromJwt: true,
+    intro: 'JWTs that gateways reject until they expire. Paste a token; the console derives its ID, issuer and '
+      + 'expiry. The token itself is not stored. Expired entries are removed automatically.',
     fields: [
       { key: 'jti', label: 'Token ID (jti)', type: 'text', required: true },
       { key: 'issuer', label: 'Issuer', type: 'text' },

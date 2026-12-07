@@ -37,6 +37,7 @@ import apigw.model.Settings;
 import apigw.model.Upstream;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -195,8 +196,13 @@ public final class SnapshotCompiler {
             }
         }
         Map<String, SecurityIndex.Revocation> revoked = new HashMap<>();
+        Instant now = clock.instant();
         for (RevokedToken t : config.revokedTokens()) {
-            revoked.put(t.jti(), new SecurityIndex.Revocation(t.issuer(), t.expiresAt()));
+            Instant until = t.expiresAt() == null ? null : t.expiresAt().plus(SecurityIndex.REVOCATION_GRACE);
+            if (until != null && !now.isBefore(until)) {
+                continue; // the token can no longer be accepted; the control plane deletes the entry
+            }
+            revoked.put(t.jti(), new SecurityIndex.Revocation(t.issuer(), until));
         }
         return new SecurityIndex(consumers, apiKeys, revoked);
     }

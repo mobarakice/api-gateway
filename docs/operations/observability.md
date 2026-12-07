@@ -110,6 +110,8 @@ In the native binary `runtime="native"`; the JVM pool metrics report what Substr
 | `cp_http_requests_total`                                  | counter            | `endpoint`, `method`, `code` | Admin API requests. `endpoint` is a fixed name (e.g. `changesets.publish`), never the path. Local sign-in: `auth.login` (4xx = failed or throttled logins), `auth.logout` |
 | `cp_http_request_duration_seconds`                        | histogram          | `endpoint`                   | Admin API latency                                                                          |
 | `cp_etcd_request_seconds`, `cp_etcd_request_errors_total` | histogram, counter | `op`                         | etcd latency and errors from the control plane                                             |
+| `cp_revocations_expired_total`                            | counter            | –                            | Revoked-token entries deleted by the sweeper after the token expired (ADR 0026)            |
+| `cp_revocation_sweep_failures_total`                      | counter            | –                            | Sweeps that failed to publish (e.g. a concurrent edit); retried on the next run            |
 
 ## Logs
 

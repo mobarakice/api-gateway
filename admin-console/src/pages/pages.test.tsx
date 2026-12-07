@@ -64,6 +64,44 @@ describe('staging', () => {
   });
 });
 
+describe('revoking a token', () => {
+  const b64url = (s: string) => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const token = `${b64url('{"alg":"RS256"}')}.${b64url(JSON.stringify(
+    { jti: 'tok-1', iss: 'https://idp.example', exp: Date.parse('2099-01-01T00:00:00Z') / 1000 }))}.c2ln`;
+
+  it('derives the ID and spec from a pasted JWT and never sends the token', async () => {
+    window.sessionStorage.setItem('apigw.activeChangeSet', 'cs-1');
+    const api = fakeApi('editor', { 'GET changesets/cs-1': { ...changeSet, items: [] } });
+    const user = userEvent.setup();
+    renderAt('/objects/revoked-tokens/new', '/objects/:slug/new', <ObjectPage />);
+    const input = await screen.findByLabelText(/^JWT \*/);
+    expect(screen.queryByLabelText(/^ID \*/)).not.toBeInTheDocument();
+    await user.click(input);
+    await user.paste(token);
+    const id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))),
+      (b) => b.toString(16).padStart(2, '0')).join('');
+    expect(await screen.findByText(id)).toBeInTheDocument();
+    expect(screen.getByText('tok-1')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /stage revoked token/i }));
+    await waitFor(() => { expect(api.calls.some((c) => c.method === 'PUT')).toBe(true); });
+    const put = api.calls.find((c) => c.method === 'PUT');
+    expect(put?.path).toBe(`policies/revoked-tokens/${id}`);
+    expect(put?.body).toEqual({ spec: { jti: 'tok-1', issuer: 'https://idp.example', expiresAt: '2099-01-01T00:00:00Z' } });
+    expect(JSON.stringify(api.calls)).not.toContain(token);
+  });
+
+  it('explains why a token without jti cannot be revoked', async () => {
+    window.sessionStorage.setItem('apigw.activeChangeSet', 'cs-1');
+    fakeApi('editor', { 'GET changesets/cs-1': { ...changeSet, items: [] } });
+    const user = userEvent.setup();
+    renderAt('/objects/revoked-tokens/new', '/objects/:slug/new', <ObjectPage />);
+    const input = await screen.findByLabelText(/^JWT \*/);
+    await user.click(input);
+    await user.paste(`${b64url('{}')}.${b64url('{"exp":1}')}.c2ln`);
+    expect(input).toHaveAccessibleDescription(/no jti claim/);
+  });
+});
+
 describe('publishing', () => {
   it('always shows the diff and needs explicit confirmation', async () => {
     const api = fakeApi('publisher', {

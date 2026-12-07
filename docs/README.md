@@ -29,7 +29,7 @@ without updating every reference.
 | [architecture/config-lifecycle.md](architecture/config-lifecycle.md) | How configuration is loaded, validated, swapped and recovered (file and etcd) |
 | [architecture/etcd-keys.md](architecture/etcd-keys.md) | etcd key layout, value envelope, size limits |
 | [architecture/risks.md](architecture/risks.md) | Risk register |
-| [adr/](adr/) | Architecture decision records 0001–0025 (index in the [overview](architecture/overview.md#adrs)) |
+| [adr/](adr/) | Architecture decision records 0001–0026 (index in the [overview](architecture/overview.md#adrs)) |
 
 ### 4. Configuration reference
 | Document | Purpose |

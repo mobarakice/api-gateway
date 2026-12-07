@@ -1,5 +1,6 @@
 package apigw.core.auth;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 
@@ -25,7 +26,18 @@ public record SecurityIndex(Map<String, CompiledConsumer> consumers, Map<String,
     public record ApiKey(String credentialId, CompiledConsumer consumer, byte[] salt, byte[] digest) {
     }
 
-    /** One revocation entry. */
+    /**
+     * How long past its {@code expiresAt} a revocation stays in force: the JWT plugin's maximum
+     * {@code clockSkewSeconds}, so a revoked token is never accepted inside the skew window. The control
+     * plane deletes entries after the same grace (RevocationSweeper, ADR 0026).
+     */
+    public static final Duration REVOCATION_GRACE = Duration.ofSeconds(300);
+
+    /**
+     * One revocation entry.
+     *
+     * @param expiresAt when the revocation stops applying (the token's expiry plus {@link #REVOCATION_GRACE})
+     */
     public record Revocation(String issuer, Instant expiresAt) {
     }
 

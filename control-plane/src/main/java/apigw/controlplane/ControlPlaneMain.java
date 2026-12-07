@@ -17,6 +17,7 @@ import apigw.controlplane.auth.UsersFile;
 import apigw.controlplane.changes.ChangeSets;
 import apigw.controlplane.changes.DryRun;
 import apigw.controlplane.changes.Publisher;
+import apigw.controlplane.changes.RevocationSweeper;
 import apigw.controlplane.store.EtcdKvStore;
 import apigw.controlplane.store.KvStore;
 import apigw.observability.logging.JsonLogging;
@@ -120,6 +121,15 @@ public final class ControlPlaneMain {
                     () -> migrated.get() ? kv.get(config.prefix() + "meta/schema-version").map(Optional::isPresent)
                             : Future.succeededFuture(false));
             vertx.setPeriodic(AUDIT_TRIM_MS, id -> audit.trim());
+            if (!config.revocationSweep().isZero()) {
+                RevocationSweeper sweeper = new RevocationSweeper(config.prefix(), kv, publisher, clock,
+                        config.limits(), metrics);
+                vertx.setPeriodic(config.revocationSweep().toMillis(), id -> {
+                    if (migrated.get()) {
+                        sweeper.sweep();
+                    }
+                });
+            }
             HttpServerOptions o = new HttpServerOptions().setHost(config.bindHost()).setPort(config.port())
                     .setMaxHeaderSize(16 * 1024).setIdleTimeout(60).setIdleTimeoutUnit(TimeUnit.SECONDS);
             if (config.tlsCert().isPresent()) {

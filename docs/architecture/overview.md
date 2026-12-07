@@ -163,3 +163,4 @@ JVM vs native report) is not started.
 | [0023](../adr/0023-in-house-metrics-and-tracing.md) | In-house metrics registry and W3C/OTLP tracing | Accepted |
 | [0024](../adr/0024-etcd-on-kubernetes.md) | etcd on Kubernetes: a dedicated StatefulSet, operated by Jobs | Accepted |
 | [0025](../adr/0025-local-admin-login.md) | Local admin login without an identity provider | Accepted |
+| [0026](../adr/0026-revocation-sweeper.md) | Revoke by pasting a JWT; remove expired revocations automatically | Accepted |

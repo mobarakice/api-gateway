@@ -58,6 +58,20 @@ export function TextInput(p: Base & { value: string | undefined; onChange: (v: s
   );
 }
 
+export function TextArea(p: Base & { value: string | undefined; onChange: (v: string | undefined) => void;
+  rows?: number; className?: string }) {
+  return (
+    <Field label={p.label} required={p.required} hint={p.hint} errors={p.errors}>
+      {(id, d, invalid) => (
+        <textarea id={id} className={p.className} rows={p.rows ?? 4} value={p.value ?? ''} placeholder={p.placeholder}
+          aria-describedby={d} aria-invalid={invalid || undefined} required={p.required} disabled={p.disabled}
+          autoComplete="off" spellCheck={false}
+          onChange={(e) => { p.onChange(e.target.value === '' ? undefined : e.target.value); }} />
+      )}
+    </Field>
+  );
+}
+
 export function NumberInput(p: Base & { value: number | undefined; onChange: (v: number | undefined) => void;
   integer?: boolean; min?: number | undefined; max?: number | undefined }) {
   const [text, setText] = useState(p.value === undefined ? '' : String(p.value));

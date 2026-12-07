@@ -38,6 +38,7 @@ in etcd (ADR 0020). It is stateless: run 2+ replicas behind a load balancer.
 | `CP_MAX_TXN_BYTES`                                               | `1000000`          | keep below etcd `--max-request-bytes` (1.5 MiB default)                                                                         |
 | `CP_MAX_VALUE_BYTES`                                             | `262144`           | per object                                                                                                                      |
 | `CP_HISTORY_LIMIT`                                               | `100`              | published change sets that can be rolled back                                                                                   |
+| `CP_REVOCATION_SWEEP_SECONDS`                                    | `600`              | how often expired revoked tokens are deleted (published as `system:revocation-sweeper`, ADR 0026); `0` disables it, max 86400    |
 | `GW_LOG_LEVEL`                                                   | `info`             | shared JSON log provider                                                                                                        |
 
 Startup: the control plane initialises `meta/schema-version` if missing, with jittered retries while

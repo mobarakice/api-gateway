@@ -722,6 +722,29 @@ Checks (all run, all green):
 - `deployment/kubernetes/validate.sh`: all overlays valid. Not run: a kind rehearsal of local mode (docs-only
   patch; manifests unchanged).
 
+## Revoke by pasted JWT; expired-revocation sweeper (2026-12-08, ADR 0026; macOS arm64, Oracle GraalVM 25.0.4, etcd v3.7.3)
+
+Built:
+- **Console:** "New revoked token" takes only the JWT (`src/revoke/`): `jti`/`iss`/`exp` decoded in the browser
+  (signature not checked), ID = `sha256hex(token)`; the token is never sent or stored. Missing `jti`/`exp` → inline
+  error; already-expired token → warning. Stored spec and Admin API unchanged.
+- **Gateway:** revocations stay in force until `expiresAt` + 300 s (`SecurityIndex.REVOCATION_GRACE`, max JWT clock
+  skew; previously a revoked token was accepted again inside the skew window); entries past that are skipped at
+  snapshot compile time (no per-request cost).
+- **Control plane:** `RevocationSweeper` (`CP_REVOCATION_SWEEP_SECONDS`, default 600, 0 = off) deletes expired entries
+  through `Publisher.publishInternal` as `system:revocation-sweeper` (one txn, compares, history, audit); ≤ one change
+  set per run. Metrics `cp_revocations_expired_total`, `cp_revocation_sweep_failures_total`.
+- **Docs:** ADR 0026 (amends 0015), control-plane env, observability catalogue, etcd keys, jwt plugin page, user guide,
+  threat model, CLAUDE.md.
+
+Checks:
+- `./gradlew build` green. Unit: `RevocationSweeperTest` 4/4, `SnapshotCompilerTest` (grace + compile-time drop).
+- `./gradlew nativeTest` green (all modules).
+- `integrationTest` (JVM): `ControlPlaneIT` 8/8 incl. new `expiredRevocationsAreRemovedByTheSweeperThroughHistory`.
+- Console: `pnpm lint`, `pnpm typecheck`, `pnpm test` 48/48 (decoder 17, page tests for derive/stage/no-token-sent).
+- NOT RUN (stopped before completion): `nativeIntegrationTest` for `ControlPlaneIT`/`SecurityIT`; Compose image rebuild
+  and `pnpm e2e` (new case "editor revokes a token by pasting the JWT", axe). Run both before release.
+
 ## Known blockers
 
 - BLOCKED: reference benchmark host. The spec's reference host (2 vCPU / 4 GB, Linux) and a separate

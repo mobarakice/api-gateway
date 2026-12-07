@@ -379,7 +379,7 @@ plugin in its chain. Details: [ADR 0016](../adr/0016-authorization-tenants-and-c
 
 | Console page             | Use                                                                               |
 |--------------------------|-----------------------------------------------------------------------------------|
-| **Revoked tokens**       | Reject a JWT by `jti` until it expires                                            |
+| **Revoked tokens**       | Paste a JWT to reject it until it expires; expired entries are removed for you    |
 | **Cache purges**         | Invalidate cached responses by route or tag (`cache-tag` response header)         |
 | **Certificates** (admin) | References to TLS key material held outside etcd. Private keys are never accepted |
 

@@ -49,7 +49,9 @@ blocking work in the request path. Everything must work in the native image.
   `MessageDigest.isEqual`. An unknown key ID and a wrong secret give the same 401. The header is removed
   before proxying (`hideCredentials`).
 - **Revocation**: `policies/revoked-tokens/{id}` = `{jti, issuer?, expiresAt}`, at most 100,000 entries.
-  Entries past `expiresAt` stop matching (the token itself has expired by then).
+  Entries past `expiresAt` stop matching (the token itself has expired by then). Amended by
+  [ADR 0026](0026-revocation-sweeper.md): they keep matching for a 300 s clock-skew grace, then the control plane
+  deletes them.
 - **Identity upstream**: `x-consumer-id`, `x-consumer-username`, `x-tenant-id`, `x-authenticated-user`,
   `x-credential-identifier` are set only by `Exchange.authenticate`. They are always removed from
   client requests, whatever `settings.stripRequestHeaders` says. Claim values must be visible ASCII

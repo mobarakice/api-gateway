@@ -50,6 +50,8 @@ the test that covers it. Design: ADR 0015, 0016 (gateway), 0020, 0021 (control p
 - Consumer overrides can only modify plugins present in the route chain (ADR 0016).
 - Admin roles are global; there are no tenant-scoped admins yet.
 - Envelope encryption is not implemented; it is required before any recoverable secret field ships.
-- Expired revoked-token entries are removed through the API, not by etcd leases.
+- Expired revoked-token entries are removed by the control plane's sweeper as published, audited change sets
+  (ADR 0026), not by etcd leases. A revocation stays in force for 300 s past `expiresAt` (the maximum JWT clock
+  skew). The console revokes by pasted JWT and stores only `sha256(token)` and its claims, never the token.
 - Local sign-in (ADR 0025) has no MFA, and its failed-login counters are per control-plane replica; use an
   identity provider where MFA or central account lockout is required.
