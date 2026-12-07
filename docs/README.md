@@ -20,6 +20,7 @@ without updating every reference.
 | [guides/deploy-docker.md](guides/deploy-docker.md) | Local Compose stack (etcd, Redis, gateways, control plane, Keycloak, console); running the images elsewhere |
 | [guides/user-guide.md](guides/user-guide.md) | Sign in, change sets, publish your first API, plugins, consumers, rollback (console and Admin API) |
 | [guides/configure-with-files.md](guides/configure-with-files.md) | Run the gateway with a JSON config file (dev and tests), and how file objects map to etcd keys |
+| [guides/issue-jwt-tokens.md](guides/issue-jwt-tokens.md) | Write a token issuer the `jwt` plugin accepts: HS256 pitfalls, RS256 + JWKS service, key rotation |
 
 ### 3. Architecture
 | Document | Purpose |
