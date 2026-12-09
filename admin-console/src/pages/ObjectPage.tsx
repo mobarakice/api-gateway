@@ -2,13 +2,13 @@ import { useMemo, useState, type SyntheticEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { specErrors } from '../api/errors';
-import { useChangeSet, useMe, useObject, useStage } from '../api/hooks';
+import { useChangeSet, useList, useMe, useObject, useStage } from '../api/hooks';
 import type { JsonObject, StoredObject } from '../api/types';
 import { useActiveChangeSet } from '../components/ActiveChangeSet';
 import { TextInput } from '../components/fields';
 import { NewChangeSetDialog } from '../components/Layout';
 import { Dialog, ErrorSummary, Loading, ProblemAlert, Time } from '../components/ui';
-import { ObjectForm } from '../forms/ObjectForm';
+import { ObjectForm, PluginSelect } from '../forms/ObjectForm';
 import { kindBySlug, type KindDef } from '../kinds';
 import { can } from '../roles';
 import { isObject } from '../schema/model';
@@ -17,6 +17,18 @@ import { Credentials } from './Credentials';
 import { NotFound } from './NotFound';
 
 export const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+/** A global plugin's ID is its plugin name: offer the plugins that have no global entry yet. */
+function GlobalPluginIdSelect(p: { collection: string; value: string | undefined; errors: string[] | undefined;
+  disabled: boolean; onChange: (v: string | undefined) => void }) {
+  const existing = useList(p.collection, undefined, 500);
+  const taken = useMemo(() => (existing.data?.items ?? []).map((o) => o.id), [existing.data]);
+  return (
+    <PluginSelect label="Plugin" value={p.value} errors={p.errors} disabled={p.disabled} exclude={taken}
+      hint="The global plugin's ID is the plugin name; plugins already configured globally are not listed."
+      onChange={p.onChange} />
+  );
+}
 
 function StageBanner({ canWrite, role }: { canWrite: boolean; role: string | undefined }) {
   const active = useActiveChangeSet();
@@ -175,11 +187,14 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
               setDone(undefined);
             }} />
         )}
-        {p.isNew && !fromJwt && (
-          <TextInput label={kind.idIsPlugin ? 'Plugin name (ID)' : 'ID'} required value={newId} errors={errors.get('id')}
+        {p.isNew && !fromJwt && kind.idIsPlugin === true && (
+          <GlobalPluginIdSelect collection={kind.collection} value={newId} errors={errors.get('id')}
+            disabled={disabled} onChange={(v) => { setNewId(v); setSpec({}); }} />
+        )}
+        {p.isNew && !fromJwt && kind.idIsPlugin !== true && (
+          <TextInput label="ID" required value={newId} errors={errors.get('id')}
             disabled={disabled} maxLength={128} onChange={setNewId}
-            hint={kind.idIsPlugin ? "The global plugin's ID is the plugin name, e.g. cors."
-              : 'Unique within this collection; it cannot be changed later.'} />
+            hint="Unique within this collection; it cannot be changed later." />
         )}
         {kind.tenant && (
           <TextInput label="Tenant" value={tenantId} errors={errors.get('tenantId')} disabled={disabled}

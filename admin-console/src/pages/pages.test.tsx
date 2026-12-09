@@ -153,3 +153,55 @@ describe('credentials', () => {
     expect(document.body.innerHTML).not.toContain('s3cr3t');
   });
 });
+
+describe('change sets and plugin pickers', () => {
+  const plugins = { items: [
+    { name: 'authz', version: '1', priority: 1, authenticates: false, title: 'Authorization', description: '', phases: [] },
+    { name: 'cors', version: '1', priority: 2, authenticates: false, title: 'CORS', description: '', phases: [] },
+  ] };
+
+  it('creating a change set keeps the editor on the current page', async () => {
+    const api = fakeApi('editor', {
+      'GET routes/a': route,
+      'POST changesets': { status: 201, body: { ...changeSet, id: 'cs-new', items: [] } },
+      'GET changesets/cs-new': { ...changeSet, id: 'cs-new', items: [] },
+    });
+    const user = userEvent.setup();
+    renderAt('/objects/routes/a', '/objects/:slug/:id', <ObjectPage />);
+    await user.click(await screen.findByRole('button', { name: 'New change set' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New change set' });
+    await user.type(within(dialog).getByLabelText(/title/i), 'Tighten CORS');
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await waitFor(() => { expect(window.sessionStorage.getItem('apigw.activeChangeSet')).toBe('cs-new'); });
+    expect(api.calls.some((c) => c.method === 'POST' && c.path === 'changesets')).toBe(true);
+    expect(screen.queryByText('elsewhere')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Path \*/)).toHaveValue('/a');
+  });
+
+  it('labels route plugin options with the plugin name only', async () => {
+    window.sessionStorage.setItem('apigw.activeChangeSet', 'cs-1');
+    fakeApi('editor', {
+      'GET routes/a': { ...route, spec: { ...route.spec, plugins: [{ name: 'authz' }] } },
+      'GET changesets/cs-1': { ...changeSet, items: [] }, 'GET plugins': plugins,
+      'GET plugin-configs': { items: [] },
+    });
+    renderAt('/objects/routes/a', '/objects/:slug/:id', <ObjectPage />);
+    const select = await screen.findByLabelText(/^Plugin 1 name/);
+    await waitFor(() => { expect(within(select).getByRole('option', { name: 'cors' })).toBeInTheDocument(); });
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['authz', 'cors']);
+  });
+
+  it('a new global plugin is chosen from a dropdown of unconfigured plugins', async () => {
+    window.sessionStorage.setItem('apigw.activeChangeSet', 'cs-1');
+    fakeApi('editor', {
+      'GET changesets/cs-1': { ...changeSet, items: [] }, 'GET plugins': plugins,
+      'GET global-plugins': { items: [{ ...route, key: 'global-plugins/cors', id: 'cors', kind: 'GlobalPlugin',
+        spec: {} }] },
+    });
+    renderAt('/objects/global-plugins/new', '/objects/:slug/new', <ObjectPage />);
+    const select = await screen.findByRole('combobox', { name: /^Plugin/ });
+    await waitFor(() => { expect(within(select).getByRole('option', { name: 'authz' })).toBeInTheDocument(); });
+    expect(within(select).queryByRole('option', { name: 'cors' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /ID/ })).not.toBeInTheDocument();
+  });
+});

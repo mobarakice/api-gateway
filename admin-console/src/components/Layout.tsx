@@ -1,5 +1,5 @@
 import { useState, type SyntheticEvent, type ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router';
+import { NavLink } from 'react-router';
 import { useChangeSets, useCreateChangeSet, useMe } from '../api/hooks';
 import { useAuth } from '../auth/AuthContext';
 import { KINDS } from '../kinds';
@@ -11,15 +11,14 @@ export function NewChangeSetDialog(p: { open: boolean; onClose: () => void }) {
   const [title, setTitle] = useState('');
   const create = useCreateChangeSet();
   const active = useActiveChangeSet();
-  const navigate = useNavigate();
   const submit = (e: SyntheticEvent) => {
     e.preventDefault();
     create.mutate(title.trim(), {
       onSuccess: (cs) => {
         active.set(cs.id);
         setTitle('');
+        // Stay on the current page: the editor may be mid-way through a form.
         p.onClose();
-        void navigate(`/changesets/${cs.id}`);
       },
     });
   };

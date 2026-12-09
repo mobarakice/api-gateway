@@ -127,13 +127,17 @@ export function PluginConfig(p: { plugin: string | undefined; value: Json | unde
   );
 }
 
-function PluginSelect(p: { label: string; value: string | undefined; onChange: (v: string | undefined) => void;
-  errors: string[] | undefined; disabled: boolean; required?: boolean }) {
+/** A dropdown of the compiled-in plugins, labelled by name. `exclude` hides names already taken. */
+export function PluginSelect(p: { label: string; value: string | undefined; onChange: (v: string | undefined) => void;
+  errors: string[] | undefined; disabled: boolean; required?: boolean; hint?: string | undefined;
+  exclude?: readonly string[] | undefined }) {
   const plugins = usePlugins();
+  const options = (plugins.data ?? [])
+    .filter((x) => x.name === p.value || !(p.exclude?.includes(x.name) ?? false))
+    .map((x) => ({ value: x.name, label: x.name }));
   return (
     <Select label={p.label} required={p.required ?? true} value={p.value} errors={p.errors} disabled={p.disabled}
-      emptyLabel="(choose a plugin)" onChange={p.onChange}
-      options={(plugins.data ?? []).map((x) => ({ value: x.name, label: `${x.name} — ${x.title}` }))} />
+      hint={p.hint} emptyLabel="(choose a plugin)" onChange={p.onChange} options={options} />
   );
 }
 

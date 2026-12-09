@@ -110,6 +110,9 @@ export async function newChangeSet(page: Page, title: string): Promise<string> {
   const dialog = page.getByRole('dialog', { name: 'New change set' });
   await dialog.getByLabel('Title').fill(title);
   await dialog.getByRole('button', { name: 'Create' }).click();
-  await page.waitForURL(/\/changesets\/[^/]+$/);
-  return new URL(page.url()).pathname.split('/').pop() ?? '';
+  await dialog.waitFor({ state: 'hidden' });
+  // Creating a change set makes it active and keeps the current page.
+  const picker = page.locator('#active-cs');
+  await expect(picker).not.toHaveValue('');
+  return picker.inputValue();
 }
