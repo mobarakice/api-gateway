@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apigw.local/schemas/objects/plugin-config.json",
+  "title": "Plugin config",
+  "description": "A shared plugin configuration, referenced from plugin entries by configRef.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "plugin"
+  ],
+  "properties": {
+    "plugin": {
+      "title": "Plugin",
+      "description": "A compiled-in plugin.",
+      "type": "string"
+    },
+    "config": {
+      "title": "Configuration",
+      "description": "Validated against the plugin's own schema.",
+      "type": "object"
+    }
+  }
+}

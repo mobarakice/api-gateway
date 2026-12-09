@@ -31,7 +31,7 @@ export function ObjectsPage() {
           <caption className="visually-hidden">{kind.label}</caption>
           <thead>
             <tr>
-              <th scope="col">ID</th>
+              <th scope="col">Name</th>
               {kind.columns.map((c) => <th scope="col" key={c.label}>{c.label}</th>)}
               {kind.tenant && <th scope="col">Tenant</th>}
               <th scope="col">Updated</th>

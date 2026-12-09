@@ -38,6 +38,8 @@ export type Shape =
   | { kind: 'object'; properties: [string, Schema][]; required: Set<string> }
   | { kind: 'stringMap' }
   | { kind: 'list'; item: 'string' | 'number' | 'integer' }
+  /** An array of distinct strings from a fixed set: a checkbox group. */
+  | { kind: 'multiEnum'; options: string[] }
   | { kind: 'array'; item: Schema }
   | { kind: 'json' };
 
@@ -58,6 +60,9 @@ function primaryType(s: Schema): string | undefined {
 /** Decides how a node is edited. Anything a form can't express faithfully falls back to JSON. */
 export function shape(raw: Schema, root: Schema): Shape {
   const s = resolve(raw, root);
+  if (s['x-widget'] === 'json') {
+    return { kind: 'json' };
+  }
   if (Array.isArray(s.enum)) {
     return { kind: 'enum', options: s.enum };
   }
@@ -111,7 +116,7 @@ export function shape(raw: Schema, root: Schema): Shape {
         return { kind: 'list', item: it };
       }
       if (Array.isArray(item.enum) && item.enum.every((x) => typeof x === 'string')) {
-        return { kind: 'list', item: 'string' };
+        return { kind: 'multiEnum', options: item.enum.filter((x) => typeof x === 'string') };
       }
       if (it === 'object') {
         return { kind: 'array', item };
@@ -154,8 +159,16 @@ export function childPath(parent: string, child: string | number): string {
   return parent === '' ? child : `${parent}.${child}`;
 }
 
-/** Drops empty strings, lists and objects so server defaults apply. */
-export function prune(v: Json | undefined): Json | undefined {
+/** True for an optional object whose presence alone turns a feature on (`"x-presence": true`, e.g. retries). */
+export function presence(s: Schema): boolean {
+  return s['x-presence'] === true;
+}
+
+/**
+ * Drops empty strings, lists and objects so server defaults apply. With a schema, an empty object is kept
+ * where its presence means "on" (`x-presence`): `circuitBreaker: {}` is a breaker with every default.
+ */
+export function prune(v: Json | undefined, schema?: Schema, root?: Schema): Json | undefined {
   if (v === undefined || v === '') {
     return undefined;
   }
@@ -163,14 +176,80 @@ export function prune(v: Json | undefined): Json | undefined {
     return v.length === 0 ? undefined : v;
   }
   if (isObject(v)) {
+    const s = schema === undefined ? undefined : resolve(schema, root ?? schema);
+    const props = s !== undefined && isObject(s.properties) ? s.properties : undefined;
     const out: JsonObject = {};
     for (const [k, x] of Object.entries(v)) {
-      const p = prune(x);
+      const child = props?.[k];
+      const cs = isObject(child) ? child : undefined;
+      const p = prune(x, cs, root ?? schema);
       if (p !== undefined) {
         out[k] = p;
       }
     }
-    return Object.keys(out).length === 0 ? undefined : out;
+    return Object.keys(out).length === 0 && !(s !== undefined && presence(s)) ? undefined : out;
   }
   return v;
+}
+
+/** A path segment: a property name or an array index. */
+export type Seg = string | number;
+
+/**
+ * The schema node for `path` below `node`, following `$ref`s, `properties`, `additionalProperties` and
+ * `items`. Undefined when the schema says nothing about it.
+ */
+export function schemaAt(node: Schema, root: Schema, path: readonly Seg[]): Schema | undefined {
+  let s: Schema | undefined = resolve(node, root);
+  for (const seg of path) {
+    if (s === undefined) {
+      return undefined;
+    }
+    let next: Json | undefined;
+    if (typeof seg === 'number') {
+      next = s.items;
+    } else {
+      next = isObject(s.properties) ? s.properties[seg] : undefined;
+      if (next === undefined && isObject(s.additionalProperties)) {
+        next = s.additionalProperties;
+      }
+    }
+    s = isObject(next) ? resolve(next, root) : undefined;
+  }
+  return s;
+}
+
+/** "Default: 2000" style text for a schema node, or undefined. */
+export function defaultText(s: Schema): string | undefined {
+  return s.default === undefined ? undefined : JSON.stringify(s.default);
+}
+
+/** "1–65535", "≥ 0" or undefined, from minimum/maximum. */
+export function rangeText(s: Schema): string | undefined {
+  const lo = typeof s.minimum === 'number' ? s.minimum : undefined;
+  const hi = typeof s.maximum === 'number' ? s.maximum : undefined;
+  if (lo !== undefined && hi !== undefined) {
+    return `${lo}–${hi}`;
+  }
+  if (lo !== undefined) {
+    return `≥ ${lo}`;
+  }
+  return hi === undefined ? undefined : `≤ ${hi}`;
+}
+
+/** A short type name for display: "integer", "string[]", "object", "allow | deny". */
+export function typeText(s: Schema, root: Schema): string {
+  const r = resolve(s, root);
+  if (Array.isArray(r.enum)) {
+    return r.enum.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' | ');
+  }
+  const t = r.type;
+  if (t === 'array' && isObject(r.items)) {
+    const it = resolve(r.items, root);
+    return `${Array.isArray(it.enum) ? 'string' : typeof it.type === 'string' ? it.type : 'value'}[]`;
+  }
+  if (typeof t === 'string') {
+    return t;
+  }
+  return isObject(r.properties) ? 'object' : 'value';
 }

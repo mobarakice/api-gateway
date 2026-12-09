@@ -66,3 +66,5 @@ Off unless a `retries` object is present on the route or service ([ADR 0017](../
 
 Source: [`Service`](../../config-model/src/main/java/apigw/model/Service.java), `Timeouts`, `Retries`,
 `ProxyCall`, `RetryBudget`
+
+JSON Schema (console forms and suggestions; the decoder stays the authority): [`schemas/objects/service.json`](../../config-model/src/main/resources/schemas/objects/service.json).

@@ -42,7 +42,7 @@ export function ErrorSummary({ errors }: { errors: Map<string, string[]> }) {
       <p id="error-summary-title"><strong>{count === 1 ? '1 problem' : `${count} problems`} to fix</strong></p>
       <ul>
         {[...errors.entries()].flatMap(([path, msgs]) => msgs.map((m) => (
-          <li key={`${path}:${m}`}><code>{path === '' ? '(object)' : path}</code>: {m}</li>
+          <li key={`${path}:${m}`}><code>{path === '' ? '(object)' : path === 'id' ? 'name' : path}</code>: {m}</li>
         )))}
       </ul>
     </div>

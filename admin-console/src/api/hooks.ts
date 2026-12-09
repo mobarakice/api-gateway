@@ -1,5 +1,5 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext } from 'react';
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext, useMemo } from 'react';
 import type { AdminClient } from './client';
 import type {
   AuditEvent, ChangeSet, ChangeSetSummary, DiffEntry, Gateways, HistoryEntry, HistorySummary, IssuedKey, JsonObject,
@@ -20,6 +20,7 @@ export const keys = {
   me: ['me'] as const,
   plugins: ['plugins'] as const,
   schema: (name: string) => ['plugins', name, 'schema'] as const,
+  kindSchema: (kind: string) => ['schemas', kind] as const,
   list: (collection: string, cursor?: string) => ['objects', collection, 'list', cursor ?? ''] as const,
   object: (path: string) => ['objects', 'item', path] as const,
   objects: ['objects'] as const,
@@ -51,6 +52,52 @@ export function usePluginSchema(name: string | undefined) {
     queryFn: async ({ signal }) => (await c.get<JsonObject>(`plugins/${encodeURIComponent(name ?? '')}/schema`,
       undefined, signal)).data,
   });
+}
+
+/** Every compiled-in plugin's config schema, by name (for the JSON editor's suggestions and checks). */
+export function usePluginSchemas(enabled = true): ReadonlyMap<string, JsonObject> {
+  const c = useClient();
+  const plugins = usePlugins();
+  const names = enabled ? (plugins.data ?? []).map((p) => p.name) : [];
+  const results = useQueries({
+    queries: names.map((name) => ({
+      queryKey: keys.schema(name), staleTime: 300_000,
+      queryFn: async ({ signal }: { signal: AbortSignal }) => (await c.get<JsonObject>(
+        `plugins/${encodeURIComponent(name)}/schema`, undefined, signal)).data,
+    })),
+  });
+  const data = results.map((r) => r.data);
+  const key = names.join(',') + data.map((d) => (d === undefined ? '0' : '1')).join('');
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` captures names and which schemas arrived
+  return useMemo(() => new Map(names.flatMap((n, i) => (data[i] === undefined ? [] : [[n, data[i]] as const]))), [key]);
+}
+
+/** The JSON Schema of an object kind ("route", "upstream", ...): forms, suggestions and client checks. */
+export function useKindSchema(kind: string) {
+  const c = useClient();
+  return useQuery({
+    queryKey: keys.kindSchema(kind), staleTime: Infinity,
+    queryFn: async ({ signal }) => (await c.get<JsonObject>(`schemas/${encodeURIComponent(kind)}`, undefined,
+      signal)).data,
+  });
+}
+
+/** IDs a reference may name: live objects plus ones staged in the active change set, sorted. */
+export function useRefIds(collection: string, activeChangeSet: string | undefined): readonly string[] {
+  const live = useList(collection, undefined, 500);
+  const cs = useChangeSet(activeChangeSet);
+  return useMemo(() => {
+    const out = new Set<string>();
+    for (const o of live.data?.items ?? []) {
+      out.add(o.id);
+    }
+    for (const op of cs.data?.items ?? []) {
+      if (op.action === 'PUT' && op.key.startsWith(`${collection}/`)) {
+        out.add(op.key.slice(collection.length + 1));
+      }
+    }
+    return [...out].sort();
+  }, [live.data, cs.data, collection]);
 }
 
 export function useList(collection: string, cursor?: string, limit = 100) {

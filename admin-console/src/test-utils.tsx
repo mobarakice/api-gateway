@@ -1,5 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { vi } from 'vitest';
@@ -7,6 +9,12 @@ import { AdminClient } from './api/client';
 import { ClientContext } from './api/hooks';
 import { ActiveChangeSetProvider } from './components/ActiveChangeSet';
 import type { Role } from './roles';
+
+/** The object schemas the control plane serves (`GET schemas/{kind}`), read from config-model. */
+const OBJECT_SCHEMAS_DIR = join(import.meta.dirname, '../../config-model/src/main/resources/schemas/objects');
+export const objectSchemas: Record<string, object> = Object.fromEntries(readdirSync(OBJECT_SCHEMAS_DIR)
+  .filter((f) => f.endsWith('.json'))
+  .map((f) => [`GET schemas/${f.replace(/\.json$/, '')}`, JSON.parse(readFileSync(join(OBJECT_SCHEMAS_DIR, f), 'utf8')) as object]));
 
 export interface Call {
   method: string;
@@ -34,6 +42,7 @@ export function fakeApi(role: Role, routes: Record<string, Handler | object>) {
       'GET me': { subject: `${role}@test`, role, roles: [role], permissions: [role] },
       'GET changesets': { items: [] },
       'GET plugins': { items: [] },
+      ...objectSchemas,
       ...routes,
     };
     const h = all[`${method} ${path}`];

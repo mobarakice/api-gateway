@@ -28,7 +28,8 @@ public final class Envelopes {
     public static final Pattern ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,127}");
     private static final Set<String> BODY_FIELDS = Set.of("tenantId", "spec");
     private static final String PROBE_PREFIX = "/probe/";
-    private static final Set<String> CERT_FIELDS = Set.of("certRef", "keyRef", "sni");
+    /** Accepted certificate spec fields; {@code schemas/objects/certificate.json} lists the same ones. */
+    public static final Set<String> CERT_FIELDS = Set.of("certRef", "keyRef", "sni");
 
     private Envelopes() {
     }

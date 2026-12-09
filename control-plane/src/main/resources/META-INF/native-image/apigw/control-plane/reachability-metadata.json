@@ -2,6 +2,9 @@
   "resources": [
     {
       "glob": "schemas/plugins/*.json"
+    },
+    {
+      "glob": "schemas/objects/*.json"
     }
   ]
 }

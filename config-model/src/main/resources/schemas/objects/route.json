@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apigw.local/schemas/objects/route.json",
+  "title": "Route",
+  "description": "Matches requests by host, method and path and sends them to a service (docs/config/route.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "path",
+    "serviceId"
+  ],
+  "properties": {
+    "path": {
+      "title": "Path",
+      "description": "Starts with /; no //, ?, #, % or . / .. segments. Templates use {name} segments.",
+      "type": "string",
+      "pattern": "^/",
+      "examples": [
+        "/users/{id}"
+      ]
+    },
+    "match": {
+      "title": "Path match",
+      "description": "prefix: segment-bounded prefix; exact: this path only; template: {name} matches one whole segment.",
+      "type": "string",
+      "enum": [
+        "prefix",
+        "exact",
+        "template"
+      ],
+      "default": "prefix"
+    },
+    "serviceId": {
+      "title": "Service",
+      "description": "ID of an existing service.",
+      "type": "string"
+    },
+    "methods": {
+      "title": "Methods",
+      "description": "Upper case. Empty = all methods; GET does not imply HEAD.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "DELETE",
+          "PATCH",
+          "OPTIONS",
+          "TRACE",
+          "CONNECT"
+        ]
+      }
+    },
+    "hosts": {
+      "title": "Hosts",
+      "description": "Lower case; *.example.com allowed. Empty = any host.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "priority": {
+      "title": "Priority",
+      "description": "Higher wins among routes ending at the same place.",
+      "type": "integer",
+      "default": 0
+    },
+    "headers": {
+      "title": "Header matches",
+      "description": "Header names (case-insensitive) with exact values.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "query": {
+      "title": "Query matches",
+      "description": "Parameters with exact values, compared as sent (still encoded).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "preserveHost": {
+      "title": "Preserve Host header",
+      "description": "Send the client's Host upstream instead of the target's.",
+      "type": "boolean",
+      "default": false
+    },
+    "timeouts": {
+      "$ref": "#/$defs/timeouts"
+    },
+    "retries": {
+      "$ref": "#/$defs/retries"
+    },
+    "plugins": {
+      "title": "Plugins",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pluginRef"
+      },
+      "description": "Override service and global plugins by name."
+    }
+  },
+  "$defs": {
+    "timeouts": {
+      "title": "Timeouts",
+      "description": "Each field is inherited separately: route, then service, then settings.defaultTimeouts, then the built-in default shown.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connectMs": {
+          "title": "Connect (ms)",
+          "description": "TCP and TLS connect. On expiry: 502.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000,
+          "default": 2000
+        },
+        "firstByteMs": {
+          "title": "First byte (ms)",
+          "description": "End of the request body to the response head. On expiry: 504.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000,
+          "default": 30000
+        },
+        "idleMs": {
+          "title": "Idle (ms)",
+          "description": "Longest silence on the upstream stream. On expiry: 504, or a stream reset after the head.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000,
+          "default": 60000
+        },
+        "totalMs": {
+          "title": "Total (ms)",
+          "description": "The whole exchange, including retries. 0 = no limit; keep 0 for long-lived streams.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400000,
+          "default": 0
+        }
+      }
+    },
+    "retries": {
+      "title": "Retries",
+      "description": "Present = on (ADR 0017). On a route it replaces the service's retries as a whole. A request with a body is retried only if the body had not started to stream.",
+      "x-presence": true,
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "title": "Attempts",
+          "description": "Extra attempts; 0 turns retries off.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "default": 1
+        },
+        "on": {
+          "title": "Retry on",
+          "description": "Listing conditions replaces the default list.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "connect-failure",
+              "reset",
+              "timeout",
+              "502",
+              "503",
+              "504"
+            ]
+          },
+          "default": [
+            "connect-failure",
+            "reset",
+            "502",
+            "503",
+            "504"
+          ]
+        },
+        "backoffMs": {
+          "title": "Backoff (ms)",
+          "description": "Base delay; the delay is random between 0 and min(maxBackoffMs, backoffMs x 2^(n-1)).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000,
+          "default": 25
+        },
+        "maxBackoffMs": {
+          "title": "Max backoff (ms)",
+          "description": "At least backoffMs.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60000,
+          "default": 250
+        },
+        "budgetPercent": {
+          "title": "Budget (%)",
+          "description": "Share of requests over 10 s that may be retries, per route and event loop.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 20
+        },
+        "minRetriesPerSecond": {
+          "title": "Min retries per second",
+          "description": "Allowed regardless of the budget.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "default": 3
+        },
+        "methods": {
+          "title": "Methods",
+          "description": "Add POST only if the backend is idempotent.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "HEAD",
+              "POST",
+              "PUT",
+              "DELETE",
+              "PATCH",
+              "OPTIONS",
+              "TRACE",
+              "CONNECT"
+            ]
+          },
+          "default": [
+            "GET",
+            "HEAD",
+            "OPTIONS",
+            "PUT",
+            "DELETE",
+            "TRACE"
+          ]
+        }
+      }
+    },
+    "pluginRef": {
+      "title": "Plugin",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "title": "Name",
+          "description": "A compiled-in plugin.",
+          "type": "string"
+        },
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean",
+          "default": true
+        },
+        "configRef": {
+          "title": "Shared config",
+          "description": "ID of a plugin config for this plugin. Use either configRef or config.",
+          "type": "string"
+        },
+        "config": {
+          "title": "Configuration",
+          "description": "Validated against the plugin's own schema.",
+          "type": "object"
+        }
+      }
+    }
+  }
+}

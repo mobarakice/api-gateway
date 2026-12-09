@@ -37,8 +37,49 @@ describe('role-aware UI', () => {
     fakeApi('viewer', { 'GET routes/a': route });
     renderAt('/objects/routes/a', '/objects/:slug/:id', <ObjectPage />);
     expect(await screen.findByText(/read only/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Path \*/)).toBeDisabled();
+    expect(await screen.findByLabelText(/^Path \*/)).toBeDisabled();
     expect(screen.queryByRole('button', { name: /stage route/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('object editor', () => {
+  it('names a new object with a "Name" field and offers a JSON view', async () => {
+    window.sessionStorage.setItem('apigw.activeChangeSet', 'cs-1');
+    fakeApi('editor', { 'GET changesets/cs-1': { ...changeSet, items: [] } });
+    const user = userEvent.setup();
+    renderAt('/objects/upstreams/new', '/objects/:slug/new', <ObjectPage />);
+    expect(await screen.findByLabelText(/^Name \*/)).toHaveAccessibleDescription(/cannot be changed later/);
+    expect(screen.queryByLabelText(/^ID/)).not.toBeInTheDocument();
+    // Every upstream field is in the form, nested ones in collapsed groups.
+    expect(await screen.findByText('Circuit breaker')).toBeInTheDocument();
+    expect(screen.getByText('Connection pool')).toBeInTheDocument();
+    const form = screen.getByRole('button', { name: 'Form' });
+    const json = screen.getByRole('button', { name: 'JSON' });
+    expect(form).toHaveAttribute('aria-pressed', 'true');
+    await user.click(json);
+    expect(json).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('Circuit breaker')).not.toBeInTheDocument();
+    await user.click(form);
+    expect(await screen.findByText('Circuit breaker')).toBeInTheDocument();
+  });
+
+  it('lists objects by name', async () => {
+    fakeApi('viewer', { 'GET routes': { items: [route] } });
+    renderAt('/objects/routes', '/objects/:slug', <ObjectsPage />);
+    expect(await screen.findByRole('columnheader', { name: 'Name' })).toBeInTheDocument();
+  });
+
+  it('shows required-field errors only after an attempt to stage', async () => {
+    window.sessionStorage.setItem('apigw.activeChangeSet', 'cs-1');
+    fakeApi('editor', { 'GET changesets/cs-1': { ...changeSet, items: [] } });
+    const user = userEvent.setup();
+    renderAt('/objects/routes/new', '/objects/:slug/new', <ObjectPage />);
+    const path = await screen.findByLabelText(/^Path \*/);
+    expect(path).not.toHaveAttribute('aria-invalid');
+    await user.type(await screen.findByLabelText(/^Name \*/), 'r1');
+    await user.click(screen.getByRole('button', { name: /stage route/i }));
+    await waitFor(() => { expect(path).toHaveAttribute('aria-invalid', 'true'); });
+    expect(path).toHaveAccessibleDescription(/required/);
   });
 });
 

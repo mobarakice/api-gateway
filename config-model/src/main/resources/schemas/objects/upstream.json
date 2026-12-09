@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apigw.local/schemas/objects/upstream.json",
+  "title": "Upstream",
+  "description": "Target hosts, load balancing, health checks and circuit breaking (docs/config/upstream.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "targets"
+  ],
+  "properties": {
+    "targets": {
+      "title": "Targets",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "host",
+          "port"
+        ],
+        "properties": {
+          "host": {
+            "title": "Host",
+            "description": "Name or IP. Private, loopback and metadata ranges need settings.upstreamAllowCidrs.",
+            "type": "string"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 1
+          }
+        }
+      }
+    },
+    "scheme": {
+      "title": "Scheme",
+      "description": "https verifies the certificate and host name, with SNI.",
+      "type": "string",
+      "enum": [
+        "http",
+        "https"
+      ],
+      "default": "http"
+    },
+    "balancer": {
+      "title": "Balancer",
+      "type": "string",
+      "enum": [
+        "round-robin",
+        "weighted-round-robin",
+        "least-requests",
+        "consistent-hash"
+      ],
+      "default": "round-robin"
+    },
+    "hashKey": {
+      "title": "Hash key",
+      "description": "ip or header:<name>; required for and only with consistent-hash.",
+      "type": "string"
+    },
+    "http2": {
+      "title": "HTTP/2 to targets",
+      "description": "ALPN with https, prior knowledge with http.",
+      "type": "boolean",
+      "default": false
+    },
+    "caFile": {
+      "title": "CA file",
+      "description": "PEM bundle path on the gateway host; https only. Default: platform trust.",
+      "type": "string"
+    },
+    "clientCert": {
+      "title": "Client certificate",
+      "description": "mTLS to targets; https only. Paths on the gateway host.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "certFile",
+        "keyFile"
+      ],
+      "properties": {
+        "certFile": {
+          "title": "Certificate file",
+          "type": "string"
+        },
+        "keyFile": {
+          "title": "Key file",
+          "type": "string"
+        }
+      }
+    },
+    "pool": {
+      "title": "Connection pool",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxConnections": {
+          "title": "Max connections",
+          "description": "Per target and event loop.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 64,
+          "maximum": 10000
+        },
+        "maxPending": {
+          "title": "Max pending",
+          "description": "Waiting for a connection; beyond that 503.",
+          "type": "integer",
+          "minimum": 0,
+          "default": 256,
+          "maximum": 100000
+        },
+        "keepAliveSeconds": {
+          "title": "Keep-alive (s)",
+          "description": "Idle connections are closed after this.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 60
+        }
+      }
+    },
+    "healthCheck": {
+      "title": "Health checks",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "title": "Active health check",
+          "description": "Periodic GET to each target, once per process. Targets start healthy.",
+          "x-presence": true,
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "title": "Path",
+              "type": "string",
+              "pattern": "^/",
+              "default": "/"
+            },
+            "host": {
+              "title": "Host header",
+              "description": "Default: the target's host:port.",
+              "type": "string"
+            },
+            "intervalMs": {
+              "title": "Interval (ms)",
+              "type": "integer",
+              "minimum": 500,
+              "default": 5000,
+              "maximum": 300000
+            },
+            "timeoutMs": {
+              "title": "Timeout (ms)",
+              "description": "Shorter than the interval.",
+              "type": "integer",
+              "minimum": 50,
+              "default": 1000,
+              "maximum": 60000
+            },
+            "healthyThreshold": {
+              "title": "Healthy threshold",
+              "description": "Successes to mark healthy.",
+              "type": "integer",
+              "minimum": 1,
+              "default": 2,
+              "maximum": 20
+            },
+            "unhealthyThreshold": {
+              "title": "Unhealthy threshold",
+              "description": "Failures to mark unhealthy.",
+              "type": "integer",
+              "minimum": 1,
+              "default": 3,
+              "maximum": 20
+            },
+            "statuses": {
+              "title": "Healthy statuses",
+              "description": "Default: any 2xx.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599
+              }
+            }
+          }
+        },
+        "passive": {
+          "title": "Passive health check",
+          "description": "Ejects a target after consecutive failures in real traffic (transport errors, timeouts, 502, 503, 504).",
+          "x-presence": true,
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "consecutiveFailures": {
+              "title": "Consecutive failures",
+              "type": "integer",
+              "minimum": 1,
+              "default": 5,
+              "maximum": 1000
+            },
+            "ejectionMs": {
+              "title": "Ejection (ms)",
+              "description": "Grows with each repeat, up to 10x.",
+              "type": "integer",
+              "minimum": 100,
+              "default": 30000,
+              "maximum": 3600000
+            },
+            "maxEjectionPercent": {
+              "title": "Max ejection (%)",
+              "description": "With one target use 100 to eject at all.",
+              "type": "integer",
+              "minimum": 1,
+              "default": 50,
+              "maximum": 100
+            }
+          }
+        }
+      }
+    },
+    "circuitBreaker": {
+      "title": "Circuit breaker",
+      "description": "Present = on. Open means 503 without calling any target.",
+      "x-presence": true,
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "windowSeconds": {
+          "title": "Window (s)",
+          "description": "Sliding window.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 10,
+          "maximum": 600
+        },
+        "minCalls": {
+          "title": "Min calls",
+          "description": "Before it can open.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 20,
+          "maximum": 100000
+        },
+        "failureRatePercent": {
+          "title": "Failure rate (%)",
+          "type": "integer",
+          "minimum": 1,
+          "default": 50,
+          "maximum": 100
+        },
+        "slowCallMs": {
+          "title": "Slow call (ms)",
+          "description": "Time to response head that counts as slow; 0 = off.",
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "maximum": 86400000
+        },
+        "slowCallRatePercent": {
+          "title": "Slow call rate (%)",
+          "type": "integer",
+          "minimum": 1,
+          "default": 100,
+          "maximum": 100
+        },
+        "openMs": {
+          "title": "Open (ms)",
+          "description": "Then half-open.",
+          "type": "integer",
+          "minimum": 100,
+          "default": 30000,
+          "maximum": 3600000
+        },
+        "halfOpenCalls": {
+          "title": "Half-open calls",
+          "description": "Trial calls; all must succeed to close.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 3,
+          "maximum": 100
+        },
+        "failureStatuses": {
+          "title": "Failure statuses",
+          "description": "Transport errors and timeouts always count.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 599
+          },
+          "default": [
+            502,
+            503,
+            504
+          ]
+        }
+      }
+    }
+  }
+}

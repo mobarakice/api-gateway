@@ -1,5 +1,4 @@
 import { useId, useState, type ReactNode } from 'react';
-import type { Json } from '../api/types';
 
 /**
  * Labelled control with hint and errors wired through aria-describedby / aria-invalid (WCAG 2.2:
@@ -10,6 +9,8 @@ export function Field(props: {
   required?: boolean | undefined;
   hint?: string | undefined;
   errors?: string[] | undefined;
+  /** Spans the whole row of the compact form grid (multi-line controls). */
+  wide?: boolean | undefined;
   children: (id: string, describedBy: string | undefined, invalid: boolean) => ReactNode;
 }) {
   const id = useId();
@@ -18,7 +19,8 @@ export function Field(props: {
   const errors = props.errors ?? [];
   const described = [props.hint ? hintId : undefined, errors.length > 0 ? errId : undefined].filter(Boolean).join(' ');
   return (
-    <div className={errors.length > 0 ? 'field field-invalid' : 'field'}>
+    <div className={['field', props.wide ? 'field-wide' : undefined, errors.length > 0 ? 'field-invalid' : undefined]
+      .filter(Boolean).join(' ')}>
       <label htmlFor={id}>
         {props.label}
         {props.required && <span className="req" aria-hidden="true"> *</span>}
@@ -61,7 +63,7 @@ export function TextInput(p: Base & { value: string | undefined; onChange: (v: s
 export function TextArea(p: Base & { value: string | undefined; onChange: (v: string | undefined) => void;
   rows?: number; className?: string }) {
   return (
-    <Field label={p.label} required={p.required} hint={p.hint} errors={p.errors}>
+    <Field label={p.label} required={p.required} hint={p.hint} errors={p.errors} wide>
       {(id, d, invalid) => (
         <textarea id={id} className={p.className} rows={p.rows ?? 4} value={p.value ?? ''} placeholder={p.placeholder}
           aria-describedby={d} aria-invalid={invalid || undefined} required={p.required} disabled={p.disabled}
@@ -132,7 +134,7 @@ export function LinesInput(p: Base & { value: (string | number)[] | undefined;
   onChange: (v: (string | number)[] | undefined) => void; numeric?: boolean }) {
   const [text, setText] = useState((p.value ?? []).join('\n'));
   return (
-    <Field label={p.label} required={p.required} hint={p.hint ?? 'One per line.'} errors={p.errors}>
+    <Field label={p.label} required={p.required} hint={p.hint ?? 'One per line.'} errors={p.errors} wide>
       {(id, d, invalid) => (
         <textarea id={id} rows={Math.min(8, Math.max(2, (p.value?.length ?? 0) + 1))} value={text}
           placeholder={p.placeholder} aria-describedby={d} aria-invalid={invalid || undefined} spellCheck={false}
@@ -155,7 +157,7 @@ export function MapInput(p: Base & { value: Record<string, string> | undefined;
   const [bad, setBad] = useState<string | undefined>();
   return (
     <Field label={p.label} required={p.required} hint={p.hint ?? 'One name=value per line.'}
-      errors={[...(bad ? [bad] : []), ...(p.errors ?? [])]}>
+      errors={[...(bad ? [bad] : []), ...(p.errors ?? [])]} wide>
       {(id, d, invalid) => (
         <textarea id={id} rows={3} value={text} aria-describedby={d} aria-invalid={invalid || undefined}
           spellCheck={false} disabled={p.disabled}
@@ -184,32 +186,39 @@ export function MapInput(p: Base & { value: Record<string, string> | undefined;
   );
 }
 
-/** Raw JSON for parts no form can express; invalid JSON is reported and not propagated. */
-export function JsonInput(p: Base & { value: Json | undefined; onChange: (v: Json | undefined) => void;
-  rows?: number }) {
-  const [text, setText] = useState(p.value === undefined ? '' : JSON.stringify(p.value, null, 2));
-  const [bad, setBad] = useState<string | undefined>();
+/** Distinct values from a fixed set (HTTP methods, retry conditions): one checkbox each. */
+export function CheckboxGroup(p: Base & { options: readonly string[]; value: string[] | undefined;
+  onChange: (v: string[] | undefined) => void }) {
+  const id = useId();
+  const errors = p.errors ?? [];
+  const described = [p.hint ? `${id}-hint` : undefined, errors.length > 0 ? `${id}-err` : undefined]
+    .filter(Boolean).join(' ');
+  const chosen = new Set(p.value ?? []);
   return (
-    <Field label={p.label} required={p.required} hint={p.hint ?? 'JSON.'} errors={[...(bad ? [bad] : []),
-      ...(p.errors ?? [])]}>
-      {(id, d, invalid) => (
-        <textarea id={id} className="mono" rows={p.rows ?? 6} value={text} aria-describedby={d}
-          aria-invalid={invalid || undefined} spellCheck={false} disabled={p.disabled}
-          onChange={(e) => {
-            setText(e.target.value);
-            if (e.target.value.trim() === '') {
-              setBad(undefined);
-              p.onChange(undefined);
-              return;
-            }
-            try {
-              p.onChange(JSON.parse(e.target.value) as Json);
-              setBad(undefined);
-            } catch {
-              setBad('not valid JSON');
-            }
-          }} />
+    <fieldset className={errors.length > 0 ? 'field field-wide checks field-invalid' : 'field field-wide checks'}
+      aria-describedby={described === '' ? undefined : described}>
+      <legend>
+        {p.label}
+        {p.required && <span className="req" aria-hidden="true"> *</span>}
+        {p.required && <span className="visually-hidden"> (required)</span>}
+      </legend>
+      {p.hint && <p className="hint" id={`${id}-hint`}>{p.hint}</p>}
+      <div className="check-options">
+        {p.options.map((o) => (
+          <label key={o} className="check">
+            <input type="checkbox" checked={chosen.has(o)} disabled={p.disabled}
+              onChange={(e) => {
+                // Keep the schema's order, so the stored list is stable.
+                const next = p.options.filter((x) => (x === o ? e.target.checked : chosen.has(x)));
+                p.onChange(next.length === 0 ? undefined : next);
+              }} />
+            {o}
+          </label>
+        ))}
+      </div>
+      {errors.length > 0 && (
+        <ul className="field-errors" id={`${id}-err`}>{errors.map((e) => <li key={e}>{e}</li>)}</ul>
       )}
-    </Field>
+    </fieldset>
   );
 }

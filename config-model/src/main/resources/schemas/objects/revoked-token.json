@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apigw.local/schemas/objects/revoked-token.json",
+  "title": "Revoked token",
+  "description": "A JWT that gateways reject until it expires. The token itself is not stored.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "jti",
+    "expiresAt"
+  ],
+  "properties": {
+    "jti": {
+      "title": "Token ID (jti)",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "issuer": {
+      "title": "Issuer",
+      "type": "string"
+    },
+    "expiresAt": {
+      "title": "Expires at",
+      "description": "RFC 3339 UTC timestamp.",
+      "type": "string",
+      "format": "date-time",
+      "examples": [
+        "2026-12-31T00:00:00Z"
+      ]
+    }
+  }
+}

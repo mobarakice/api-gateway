@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apigw.local/schemas/objects/global-plugin.json",
+  "title": "Global plugin",
+  "description": "A plugin that runs on every route. The object's name is the plugin name.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "title": "Enabled",
+      "type": "boolean",
+      "default": true
+    },
+    "configRef": {
+      "title": "Shared config",
+      "description": "ID of a plugin config for this plugin. Use either configRef or config.",
+      "type": "string"
+    },
+    "config": {
+      "title": "Configuration",
+      "description": "Validated against the plugin's own schema.",
+      "type": "object"
+    }
+  }
+}

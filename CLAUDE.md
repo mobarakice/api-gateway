@@ -13,7 +13,7 @@ if you change a command, module, or convention, update this file in the same com
 |---|---|
 | `build-logic/` | Gradle convention plugins (java, quality, native). Shared build rules live here, not in module scripts |
 | `gradle/libs.versions.toml` | Every dependency and plugin version. Never hardcode versions in module build files |
-| `config-model/` | Config DTOs and JSON Schemas shared by gateway and control plane |
+| `config-model/` | Config DTOs and JSON Schemas shared by gateway and control plane: `schemas/plugins/` (validated), `schemas/objects/` (one per object kind, UI hints served at `GET /admin/v1/schemas/{kind}`; `ObjectSchemasTest` keeps them equal to `ConfigDecoder`'s field sets and defaults, ADR 0028) |
 | `gateway-core/` | Request pipeline, routing trie, immutable snapshot model, plugin SPI and registry |
 | `gateway-plugins/` | Built-in plugins: `jwt` (+ OIDC key sets), `key-auth`, `authz`, `headers`, `cors`, `ip-restriction`, `uri-blocker`, `header-blocker`, `request-size-limit`, `request-transform` (incl. regex rewrite), `rate-limit` (ADR 0018), `cache` (ADR 0019); RE2J pattern helpers in `support/Patterns` (ADR 0027); minimal RESP2 Redis client (`redis/`). Test fixtures (`TestJwt`, JDK-signed tokens) in `src/testFixtures` |
 | `gateway-proxy/` | Upstream pools, load balancing, SSRF connect-time resolver (`TargetResolver`), circuit breaker, passive ejection + active health checks, retries with budget (ADR 0017), response tap, streaming proxy |
@@ -22,7 +22,7 @@ if you change a command, module, or convention, update this file in the same com
 | `gateway-app/` | `main`, wiring, Native Image metadata |
 | `control-plane/` | Admin API (Vert.x, `api/`), auth + roles (`auth/`: OIDC, or local users file + etcd sessions when no IdP is configured, ADR 0025), change sets, dry-run validation and single-txn publish/rollback, expired-revocation sweeper (`changes/`, ADR 0020, 0026), audit (`audit/`, ADR 0021), etcd store (`store/`), migrations |
 | `test-support/` | Test-only helpers: throwaway PKI (`TestPki`), etcd Testcontainers cluster/node (`EtcdTestCluster`, `EtcdTestNode`) with TLS + auth + gateway and control-plane roles, fixed ports, kill/restart/pause; Redis node (`RedisTestNode`, ACL user, pause/resume). Never shipped |
-| `admin-console/` | React 19 + TypeScript (strict) + Vite console (pnpm; not a Gradle project; ADR 0022): `src/api` (client, TanStack Query hooks), `src/auth` (OIDC code + PKCE, memory-only tokens), `src/schema` (JSON Schema forms + `@cfworker/json-schema`), `src/forms`, `src/pages`; Playwright e2e in `e2e/` |
+| `admin-console/` | React 19 + TypeScript (strict) + Vite console (pnpm; not a Gradle project; ADR 0022): `src/api` (client, TanStack Query hooks), `src/auth` (OIDC code + PKCE, memory-only tokens), `src/schema` (JSON Schema forms + `@cfworker/json-schema`), `src/forms` (object forms from the kind schemas, Form/JSON switch), `src/editor` (CodeMirror 6 JSON editor with schema suggestions, lazy-loaded, mounted in a shadow root for the CSP; ADR 0028), `src/pages`; Playwright e2e in `e2e/` |
 | `integration-tests/`, `benchmarks/` | Testcontainers suites; JMH and load scenarios |
 | `deployment/docker/` | Multi-stage Dockerfiles: `*.native.Dockerfile` (GraalVM build stage → distroless, uid 10001; default), `*.jvm.Dockerfile`, console; `etcd-tools/` (etcdctl/etcdutl + rclone, `etcd-ops` backup/restore/defrag). `compose.yml` = local stack (etcd TLS+auth, Redis, echo, 2 gateways, control plane, Keycloak, console, Prometheus, Grafana, Jaeger) on native images, `compose.jvm.yml` override for JVM images; init service writes certs/passwords to git-ignored `docker/.local/` |
 | `deployment/kubernetes/` | Kustomize `base/` (gateway, control-plane, console, etcd StatefulSet + backup/defrag CronJobs, NetworkPolicies, PSA restricted), `components/monitoring` (PodMonitors, generated PrometheusRule), `overlays/{dev,staging,prod}`, `validate.sh`, `scripts/` (kind cluster, dev secrets, token minting, seed, drain test, backup/restore rehearsal). ADR 0024; `docs/operations/kubernetes.md`, `etcd-backup-restore.md` |
@@ -119,7 +119,8 @@ For anything in the request path or config worker, also run the native build and
   with `ValidationOnly` services: a plugin factory must not read gateway-local files or fetch
   anything when `PluginContext.validationOnly()` is true.
 - Validate value size and transaction op count before writing; etcd rejects oversized requests.
-- A changed route, service or upstream field, default or range updates `docs/config/`.
+- A changed route, service or upstream field, default or range updates `docs/config/` and the object schema in
+  `config-model/.../schemas/objects/` (`ObjectSchemasTest` fails on a field or default mismatch).
 - Key-schema changes need a versioned migration in `control-plane` and a bump of `meta/schema-version`.
 - Secrets: hash credentials; envelope-encrypt anything that must be recoverable. Never store plaintext.
   API keys: `credentials/{consumerId}/{id}` holds `keyId` + `sha256$salt$digest` (ADR 0015).
@@ -179,7 +180,9 @@ For anything in the request path or config worker, also run the native build and
   Query. Plugin forms render from the schema served by `GET /admin/v1/plugins/{name}/schema`.
   Tokens in memory only, never `localStorage`. No inline scripts or `style` props (strict CSP with Trusted
   Types); no `eval`-based libraries (e.g. Ajv) in the browser. Pin npm versions exactly (`.npmrc` save-exact).
-  Every page must pass axe (WCAG 2.2 AA) in the e2e suite.
+  Every page must pass axe (WCAG 2.2 AA) in the e2e suite. Object forms render from the kind schema; add custom
+  controls via `kind.widgets`, not hand-written field lists. Third-party code that injects `<style>` (CodeMirror)
+  runs inside a shadow root, where constructable stylesheets are CSP-safe.
 
 ## Testing
 

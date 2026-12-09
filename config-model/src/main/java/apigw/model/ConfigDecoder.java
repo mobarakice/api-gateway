@@ -27,6 +27,50 @@ public final class ConfigDecoder {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
+    // Accepted field names per object; the object JSON Schemas (schemas/objects/) must list the same ones
+    // (ObjectSchemasTest). Envelope fields are accepted where an object can arrive in an etcd envelope.
+    static final Set<String> ENVELOPE_FIELDS = Set.of("kind", "schemaVersion", "updatedAt", "updatedBy");
+
+    static final Set<String> SETTINGS_FIELDS = Set.of("trustedProxies", "stripRequestHeaders", "viaName",
+            "defaultTimeouts", "maxRequestBodyBytes", "upstreamAllowCidrs");
+    static final Set<String> ROUTE_FIELDS = Set.of("id", "hosts", "methods", "path", "match", "headers", "query",
+            "priority", "serviceId", "timeouts", "plugins", "preserveHost", "retries", "kind", "schemaVersion",
+            "tenantId", "updatedAt", "updatedBy");
+    static final Set<String> SERVICE_FIELDS = Set.of("id", "upstreamId", "timeouts", "plugins", "retries", "kind",
+            "schemaVersion", "tenantId", "updatedAt", "updatedBy");
+    static final Set<String> RETRIES_FIELDS = Set.of("attempts", "on", "backoffMs", "maxBackoffMs", "budgetPercent",
+            "minRetriesPerSecond", "methods");
+    static final Set<String> HEALTH_CHECK_FIELDS = Set.of("active", "passive");
+    static final Set<String> ACTIVE_CHECK_FIELDS = Set.of("path", "host", "intervalMs", "timeoutMs", "healthyThreshold",
+            "unhealthyThreshold", "statuses");
+    static final Set<String> PASSIVE_CHECK_FIELDS = Set.of("consecutiveFailures", "ejectionMs", "maxEjectionPercent");
+    static final Set<String> CIRCUIT_BREAKER_FIELDS = Set.of("windowSeconds", "minCalls", "failureRatePercent",
+            "slowCallMs", "slowCallRatePercent", "openMs", "halfOpenCalls", "failureStatuses");
+    static final Set<String> UPSTREAM_FIELDS = Set.of("id", "scheme", "caFile", "targets", "balancer", "hashKey",
+            "pool", "http2", "healthCheck", "circuitBreaker", "clientCert", "kind", "schemaVersion", "tenantId",
+            "updatedAt", "updatedBy");
+    static final Set<String> TARGET_FIELDS = Set.of("host", "port", "weight");
+    static final Set<String> POOL_FIELDS = Set.of("maxConnections", "maxPending", "keepAliveSeconds");
+    static final Set<String> CLIENT_CERT_FIELDS = Set.of("certFile", "keyFile");
+    static final Set<String> TIMEOUTS_FIELDS = Set.of("connectMs", "firstByteMs", "idleMs", "totalMs");
+    static final Set<String> PLUGIN_REF_FIELDS = Set.of("name", "enabled", "config", "configRef");
+    static final Set<String> CONSUMER_FIELDS = withEnvelope("id", "tenantId", "username", "roles", "attributes",
+            "plugins");
+    static final Set<String> CREDENTIAL_FIELDS = withEnvelope("id", "consumerId", "tenantId", "type", "keyId", "hash");
+    static final Set<String> AUTHZ_POLICY_FIELDS = withEnvelope("id", "tenantId", "effect", "routes", "methods",
+            "subjects", "condition");
+    static final Set<String> SUBJECTS_FIELDS = Set.of("roles", "consumers", "anyAuthenticated");
+    static final Set<String> COMPARE_FIELDS = Set.of("op", "attr", "value", "values", "ref");
+    static final Set<String> PLUGIN_CONFIG_FIELDS = withEnvelope("id", "tenantId", "plugin", "config");
+    static final Set<String> REVOKED_TOKEN_FIELDS = withEnvelope("id", "jti", "issuer", "expiresAt");
+    static final Set<String> CACHE_PURGE_FIELDS = withEnvelope("id", "routeId", "tag", "issuedAt");
+
+    private static Set<String> withEnvelope(String... fields) {
+        Set<String> s = new java.util.HashSet<>(ENVELOPE_FIELDS);
+        s.addAll(List.of(fields));
+        return Set.copyOf(s);
+    }
+
     private final List<ConfigError> errors = new ArrayList<>();
 
     private ConfigDecoder() {
@@ -180,8 +224,7 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return Settings.DEFAULTS;
         }
-        known(n, path, Set.of("trustedProxies", "stripRequestHeaders", "viaName", "defaultTimeouts",
-                "maxRequestBodyBytes", "upstreamAllowCidrs"));
+        known(n, path, SETTINGS_FIELDS);
         Settings d = Settings.DEFAULTS;
         return new Settings(
                 n.has("trustedProxies") ? strings(n, path, "trustedProxies") : d.trustedProxies(),
@@ -199,9 +242,7 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return null;
         }
-        known(n, path, Set.of("id", "hosts", "methods", "path", "match", "headers", "query", "priority",
-                "serviceId", "timeouts", "plugins", "preserveHost", "retries", "kind", "schemaVersion", "tenantId",
-                "updatedAt", "updatedBy"));
+        known(n, path, ROUTE_FIELDS);
         return new Route(
                 stringField(n, path, "id", null),
                 n.has("hosts") ? strings(n, path, "hosts") : List.of(),
@@ -223,8 +264,7 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return null;
         }
-        known(n, path, Set.of("id", "upstreamId", "timeouts", "plugins", "retries", "kind", "schemaVersion",
-                "tenantId", "updatedAt", "updatedBy"));
+        known(n, path, SERVICE_FIELDS);
         return new Service(
                 stringField(n, path, "id", null),
                 stringField(n, path, "upstreamId", null),
@@ -238,8 +278,7 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return null;
         }
-        known(n, path, Set.of("attempts", "on", "backoffMs", "maxBackoffMs", "budgetPercent", "minRetriesPerSecond",
-                "methods"));
+        known(n, path, RETRIES_FIELDS);
         Set<Retries.RetryOn> on = new java.util.HashSet<>();
         if (n.has("on")) {
             List<String> raw = strings(n, path, "on");
@@ -276,13 +315,12 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return Upstream.HealthCheck.NONE;
         }
-        known(n, path, Set.of("active", "passive"));
+        known(n, path, HEALTH_CHECK_FIELDS);
         Upstream.Active active = null;
         if (n.has("active") && object(n.get("active"), path + ".active")) {
             JsonNode a = n.get("active");
             String p = path + ".active";
-            known(a, p, Set.of("path", "host", "intervalMs", "timeoutMs", "healthyThreshold", "unhealthyThreshold",
-                    "statuses"));
+            known(a, p, ACTIVE_CHECK_FIELDS);
             List<Integer> statuses = new ArrayList<>();
             each(a, p, "statuses", (item, ip) -> {
                 if (item.isIntegralNumber() && item.canConvertToInt()) {
@@ -299,7 +337,7 @@ public final class ConfigDecoder {
         if (n.has("passive") && object(n.get("passive"), path + ".passive")) {
             JsonNode a = n.get("passive");
             String p = path + ".passive";
-            known(a, p, Set.of("consecutiveFailures", "ejectionMs", "maxEjectionPercent"));
+            known(a, p, PASSIVE_CHECK_FIELDS);
             passive = new Upstream.Passive(intField(a, p, "consecutiveFailures", 5),
                     intField(a, p, "ejectionMs", 30_000),
                     intField(a, p, "maxEjectionPercent", 50));
@@ -311,8 +349,7 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return null;
         }
-        known(n, path, Set.of("windowSeconds", "minCalls", "failureRatePercent", "slowCallMs", "slowCallRatePercent",
-                "openMs", "halfOpenCalls", "failureStatuses"));
+        known(n, path, CIRCUIT_BREAKER_FIELDS);
         List<Integer> statuses = new ArrayList<>();
         if (n.has("failureStatuses")) {
             each(n, path, "failureStatuses", (item, ip) -> {
@@ -335,13 +372,11 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return null;
         }
-        known(n, path, Set.of("id", "scheme", "caFile", "targets", "balancer", "hashKey", "pool", "http2",
-                "healthCheck", "circuitBreaker", "clientCert", "kind", "schemaVersion", "tenantId", "updatedAt",
-                "updatedBy"));
+        known(n, path, UPSTREAM_FIELDS);
         List<Upstream.Target> targets = new ArrayList<>();
         each(n, path, "targets", (item, p) -> {
             if (object(item, p)) {
-                known(item, p, Set.of("host", "port", "weight"));
+                known(item, p, TARGET_FIELDS);
                 targets.add(new Upstream.Target(stringField(item, p, "host", null), intField(item, p, "port", null),
                         intField(item, p, "weight", 1)));
             }
@@ -350,7 +385,7 @@ public final class ConfigDecoder {
         if (n.has("pool") && object(n.get("pool"), path + ".pool")) {
             JsonNode p = n.get("pool");
             String pp = path + ".pool";
-            known(p, pp, Set.of("maxConnections", "maxPending", "keepAliveSeconds"));
+            known(p, pp, POOL_FIELDS);
             pool = new Upstream.Pool(intField(p, pp, "maxConnections", pool.maxConnections()),
                     intField(p, pp, "maxPending", pool.maxPending()),
                     intField(p, pp, "keepAliveSeconds", pool.keepAliveSeconds()));
@@ -376,7 +411,7 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return null;
         }
-        known(n, path, Set.of("certFile", "keyFile"));
+        known(n, path, CLIENT_CERT_FIELDS);
         String cert = stringField(n, path, "certFile", null);
         String key = stringField(n, path, "keyFile", null);
         return cert == null || key == null ? null : new Upstream.ClientCert(Path.of(cert), Path.of(key));
@@ -386,7 +421,7 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return Timeouts.UNSET;
         }
-        known(n, path, Set.of("connectMs", "firstByteMs", "idleMs", "totalMs"));
+        known(n, path, TIMEOUTS_FIELDS);
         return new Timeouts(optInt(n, path, "connectMs"), optInt(n, path, "firstByteMs"),
                 optInt(n, path, "idleMs"), optInt(n, path, "totalMs"));
     }
@@ -402,7 +437,7 @@ public final class ConfigDecoder {
     }
 
     private PluginRef pluginRef(JsonNode item, String p) {
-        known(item, p, Set.of("name", "enabled", "config", "configRef"));
+        known(item, p, PLUGIN_REF_FIELDS);
         JsonNode config = item.has("config") ? item.get("config") : MAPPER.createObjectNode();
         if (!config.isObject()) {
             errors.add(new ConfigError(p + ".config", "must be an object"));
@@ -420,19 +455,11 @@ public final class ConfigDecoder {
         return t.isEmpty() ? null : t;
     }
 
-    private static final Set<String> ENVELOPE_FIELDS = Set.of("kind", "schemaVersion", "updatedAt", "updatedBy");
-
-    private Set<String> withEnvelope(String... fields) {
-        Set<String> s = new java.util.HashSet<>(ENVELOPE_FIELDS);
-        s.addAll(List.of(fields));
-        return s;
-    }
-
     private Consumer consumer(JsonNode n, String path) {
         if (!object(n, path)) {
             return null;
         }
-        known(n, path, withEnvelope("id", "tenantId", "username", "roles", "attributes", "plugins"));
+        known(n, path, CONSUMER_FIELDS);
         return new Consumer(stringField(n, path, "id", null), tenant(n, path), stringField(n, path, "username", ""),
                 n.has("roles") ? strings(n, path, "roles") : List.of(), stringMap(n, path, "attributes"),
                 plugins(n, path, "plugins"));
@@ -442,7 +469,7 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return null;
         }
-        known(n, path, withEnvelope("id", "consumerId", "tenantId", "type", "keyId", "hash"));
+        known(n, path, CREDENTIAL_FIELDS);
         return new Credential(stringField(n, path, "id", null), stringField(n, path, "consumerId", null),
                 tenant(n, path), enumField(n, path, "type", Credential.Type.class, null),
                 stringField(n, path, "keyId", null), stringField(n, path, "hash", null));
@@ -452,12 +479,12 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return null;
         }
-        known(n, path, withEnvelope("id", "tenantId", "effect", "routes", "methods", "subjects", "condition"));
+        known(n, path, AUTHZ_POLICY_FIELDS);
         AuthzPolicy.Subjects subjects = AuthzPolicy.Subjects.ANYONE;
         if (n.has("subjects") && object(n.get("subjects"), path + ".subjects")) {
             JsonNode s = n.get("subjects");
             String sp = path + ".subjects";
-            known(s, sp, Set.of("roles", "consumers", "anyAuthenticated"));
+            known(s, sp, SUBJECTS_FIELDS);
             subjects = new AuthzPolicy.Subjects(s.has("roles") ? strings(s, sp, "roles") : List.of(),
                     s.has("consumers") ? strings(s, sp, "consumers") : List.of(),
                     boolField(s, sp, "anyAuthenticated", false));
@@ -493,7 +520,7 @@ public final class ConfigDecoder {
             known(n, path, Set.of("not"));
             return new Condition.Not(condition(n.get("not"), path + ".not", depth + 1));
         }
-        known(n, path, Set.of("op", "attr", "value", "values", "ref"));
+        known(n, path, COMPARE_FIELDS);
         Condition.Op op = enumField(n, path, "op", Condition.Op.class, null);
         String attr = stringField(n, path, "attr", null);
         if (attr != null && !Condition.ATTRIBUTE.matcher(attr).matches()) {
@@ -528,7 +555,7 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return null;
         }
-        known(n, path, withEnvelope("id", "tenantId", "plugin", "config"));
+        known(n, path, PLUGIN_CONFIG_FIELDS);
         JsonNode config = n.has("config") ? n.get("config") : MAPPER.createObjectNode();
         if (!config.isObject()) {
             errors.add(new ConfigError(path + ".config", "must be an object"));
@@ -541,7 +568,7 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return null;
         }
-        known(n, path, withEnvelope("id", "jti", "issuer", "expiresAt"));
+        known(n, path, REVOKED_TOKEN_FIELDS);
         String exp = stringField(n, path, "expiresAt", null);
         java.time.Instant expiresAt = null;
         if (exp != null) {
@@ -560,7 +587,7 @@ public final class ConfigDecoder {
         if (!object(n, path)) {
             return null;
         }
-        known(n, path, withEnvelope("id", "routeId", "tag", "issuedAt"));
+        known(n, path, CACHE_PURGE_FIELDS);
         String at = stringField(n, path, "issuedAt", null);
         java.time.Instant issuedAt = null;
         if (at != null) {

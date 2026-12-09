@@ -9,6 +9,7 @@ import { TextInput } from '../components/fields';
 import { NewChangeSetDialog } from '../components/Layout';
 import { Dialog, ErrorSummary, Loading, ProblemAlert, Time } from '../components/ui';
 import { ObjectForm, PluginSelect } from '../forms/ObjectForm';
+import { SpecJsonEditor } from '../forms/SpecJsonEditor';
 import { kindBySlug, type KindDef } from '../kinds';
 import { can } from '../roles';
 import { isObject } from '../schema/model';
@@ -104,6 +105,10 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
   const [done, setDone] = useState<string | undefined>();
   const [localErrors, setLocalErrors] = useState(new Map<string, string[]>());
   const [jwtError, setJwtError] = useState<string | undefined>();
+  const [view, setView] = useState<'form' | 'json'>('form');
+  const [jsonInvalid, setJsonInvalid] = useState(false);
+  const [switchRefused, setSwitchRefused] = useState(false);
+  const [attempted, setAttempted] = useState(false);
   const fromJwt = p.isNew && kind.idFromJwt === true;
 
   const id = p.isNew ? newId : p.id;
@@ -116,13 +121,17 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
 
   const submit = (e: SyntheticEvent) => {
     e.preventDefault();
+    setAttempted(true);
     const local = new Map<string, string[]>();
+    if (view === 'json' && jsonInvalid) {
+      local.set('', ['the JSON has a syntax error: fix it before staging']);
+    }
     if (fromJwt) {
       if (newId === undefined) {
         local.set('token', [jwtError ?? 'required: paste the JWT to revoke']);
       }
     } else if (p.isNew && (newId === undefined || !ID_PATTERN.test(newId))) {
-      local.set('id', ['required: letters, digits, ".", "_" or "-", starting with a letter or digit (max 128)']);
+      local.set('id', ['required: a name of letters, digits, ".", "_" or "-", starting with a letter or digit (max 128)']);
     }
     setLocalErrors(local);
     if (local.size > 0 || active.id === undefined || id === undefined) {
@@ -192,7 +201,7 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
             disabled={disabled} onChange={(v) => { setNewId(v); setSpec({}); }} />
         )}
         {p.isNew && !fromJwt && kind.idIsPlugin !== true && (
-          <TextInput label="ID" required value={newId} errors={errors.get('id')}
+          <TextInput label="Name" required value={newId} errors={errors.get('id')}
             disabled={disabled} maxLength={128} onChange={setNewId}
             hint="Unique within this collection; it cannot be changed later." />
         )}
@@ -201,8 +210,36 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
             hint="Optional. Tenant-scoped objects are isolated from other tenants." onChange={setTenantId} />
         )}
         {!fromJwt && (
-          <ObjectForm kind={kind} id={id} spec={spec} errors={errors} disabled={disabled}
+          <div className="view-switch" role="group" aria-label="Edit as">
+            <button type="button" className="btn btn-small" aria-pressed={view === 'form'}
+              onClick={() => {
+                if (jsonInvalid) {
+                  setSwitchRefused(true);
+                  return;
+                }
+                setView('form');
+              }}>Form</button>
+            <button type="button" className="btn btn-small" aria-pressed={view === 'json'}
+              onClick={() => { setSwitchRefused(false); setView('json'); }}>JSON</button>
+          </div>
+        )}
+        {switchRefused && jsonInvalid && (
+          <p className="alert alert-warn" role="alert">Fix the JSON syntax error before switching to the form.</p>
+        )}
+        {!fromJwt && view === 'form' && (
+          <ObjectForm kind={kind} id={id} spec={spec} errors={errors} disabled={disabled} attempted={attempted}
             onChange={(s) => { setSpec(s); setDone(undefined); }} />
+        )}
+        {!fromJwt && view === 'json' && (
+          <SpecJsonEditor kind={kind} id={id} spec={spec} errors={errors} disabled={disabled}
+            onChange={(s) => {
+              setJsonInvalid(s === undefined);
+              if (s !== undefined) {
+                setSpec(s);
+                setSwitchRefused(false);
+              }
+              setDone(undefined);
+            }} />
         )}
         {canWrite && (
           <div className="actions">

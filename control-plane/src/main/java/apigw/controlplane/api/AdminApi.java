@@ -68,6 +68,11 @@ public final class AdminApi implements Handler<HttpServerRequest> {
     private final Supplier<Future<Boolean>> ready;
     private final Map<String, PluginFactory> plugins = new LinkedHashMap<>();
     private final Map<String, JsonNode> schemas = new LinkedHashMap<>();
+    private final Map<String, JsonNode> objectSchemas = new LinkedHashMap<>();
+
+    /** Object kinds with a JSON Schema in config-model ({@code schemas/objects/{kind}.json}); UI hints only. */
+    static final List<String> OBJECT_SCHEMAS = List.of("route", "service", "upstream", "consumer", "plugin-config",
+            "global-plugin", "authz-policy", "revoked-token", "cache-purge", "certificate", "settings");
 
     @SuppressWarnings("checkstyle:ParameterNumber")
     public AdminApi(String prefix, KvStore kv, Authenticator auth, ChangeSets changeSets, Publisher publisher,
@@ -86,18 +91,21 @@ public final class AdminApi implements Handler<HttpServerRequest> {
         sorted.sort(Comparator.comparing(PluginFactory::name));
         for (PluginFactory f : sorted) {
             plugins.put(f.name(), f);
-            schemas.put(f.name(), loadSchema(f));
+            schemas.put(f.name(), loadSchema(f.schemaResource(), "plugin " + f.name()));
+        }
+        for (String k : OBJECT_SCHEMAS) {
+            objectSchemas.put(k, loadSchema("schemas/objects/" + k + ".json", "object kind " + k));
         }
     }
 
-    private static JsonNode loadSchema(PluginFactory f) {
-        try (InputStream in = AdminApi.class.getClassLoader().getResourceAsStream(f.schemaResource())) {
+    private static JsonNode loadSchema(String resource, String owner) {
+        try (InputStream in = AdminApi.class.getClassLoader().getResourceAsStream(resource)) {
             if (in == null) {
-                throw new IllegalStateException("plugin " + f.name() + " ships no schema " + f.schemaResource());
+                throw new IllegalStateException(owner + " ships no schema " + resource);
             }
             return Json.parse(in.readAllBytes());
         } catch (IOException e) {
-            throw new IllegalStateException("cannot read schema of plugin " + f.name(), e);
+            throw new IllegalStateException("cannot read schema of " + owner, e);
         }
     }
 
@@ -201,6 +209,7 @@ public final class AdminApi implements Handler<HttpServerRequest> {
             case "auth" -> only(m, HttpMethod.POST, n == 2 && "logout".equals(seg[1]), () -> logout(req, a));
             case "plugins" -> n == 1 ? only(m, HttpMethod.GET, true, () -> catalog(a))
                     : only(m, HttpMethod.GET, n == 3 && "schema".equals(seg[2]), () -> schema(a, seg[1]));
+            case "schemas" -> only(m, HttpMethod.GET, n == 2, () -> objectSchema(seg[1]));
             case "gateways" -> only(m, HttpMethod.GET, n == 1, () -> gateways(a));
             case "audit" -> only(m, HttpMethod.GET, n == 1, () -> auditLog(req, a));
             case "history" -> history(req, seg, a);
@@ -278,6 +287,14 @@ public final class AdminApi implements Handler<HttpServerRequest> {
         JsonNode s = schemas.get(name);
         if (s == null) {
             return Future.failedFuture(ApiException.notFound("no such plugin"));
+        }
+        return Future.succeededFuture(Http.Response.ok(s));
+    }
+
+    private Future<Http.Response> objectSchema(String kind) {
+        JsonNode s = objectSchemas.get(kind);
+        if (s == null) {
+            return Future.failedFuture(ApiException.notFound("no such object kind"));
         }
         return Future.succeededFuture(Http.Response.ok(s));
     }

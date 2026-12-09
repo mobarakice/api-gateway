@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { Json } from '../api/types';
-import { shape, type Schema } from './model';
+import { prune, shape, type Schema } from './model';
 import { SchemaForm } from './SchemaForm';
 import { toPath, validate } from './validate';
 
@@ -87,5 +87,66 @@ describe('plugin schemas', () => {
     const input = screen.getByLabelText(/^windowSeconds/);
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAccessibleDescription(/must be <= 86400/);
+  });
+});
+
+const OBJECTS = join(import.meta.dirname, '../../../config-model/src/main/resources/schemas/objects');
+const objects: Record<string, Schema> = Object.fromEntries(readdirSync(OBJECTS).filter((f) => f.endsWith('.json'))
+  .map((f) => [f.replace(/\.json$/, ''), JSON.parse(readFileSync(join(OBJECTS, f), 'utf8')) as Schema]));
+
+function objectSchema(name: string): Schema {
+  const s = objects[name];
+  if (!s) {
+    throw new Error(`${name} schema missing`);
+  }
+  return s;
+}
+
+describe('object schemas', () => {
+  it('every object kind renders as a form', () => {
+    expect(Object.keys(objects).sort()).toEqual(['authz-policy', 'cache-purge', 'certificate', 'consumer',
+      'global-plugin', 'plugin-config', 'revoked-token', 'route', 'service', 'settings', 'upstream']);
+    for (const [name, s] of Object.entries(objects)) {
+      expect(shape(s, s).kind, name).toBe('object');
+      render(<SchemaForm schema={s} value={undefined} errors={new Map()} onChange={() => undefined} />);
+    }
+  });
+
+  it('shows every route field, with defaults and ranges as hints and nested groups collapsed', () => {
+    render(<Harness schema={objectSchema('route')} errors={new Map()} />);
+    expect(screen.getByLabelText(/^Path \*/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Path match/)).toHaveDisplayValue('(default: prefix)');
+    expect(screen.getByLabelText(/^Priority/)).toHaveAccessibleDescription(/Default: 0/);
+    expect(screen.getByRole('group', { name: 'Methods' })).toBeInTheDocument();
+    expect(screen.getByText('Timeouts').closest('details')).not.toHaveAttribute('open');
+    expect(screen.getByLabelText(/^Connect \(ms\)/)).toHaveAccessibleDescription(/Default: 2000\. Range: 1–86400000/);
+  });
+
+  it('turns a presence group on with every default, and methods are checkboxes', async () => {
+    const user = userEvent.setup();
+    render(<Harness schema={objectSchema('upstream')} errors={new Map()} />);
+    await user.click(screen.getByLabelText('Enable circuit breaker'));
+    expect(JSON.parse(screen.getByTestId('value').textContent)).toEqual({ circuitBreaker: {} });
+    await user.type(screen.getByLabelText(/^Min calls/), '5');
+    expect(JSON.parse(screen.getByTestId('value').textContent)).toEqual({ circuitBreaker: { minCalls: 5 } });
+    await user.clear(screen.getByLabelText(/^Min calls/));
+    expect(JSON.parse(screen.getByTestId('value').textContent)).toEqual({ circuitBreaker: {} });
+    await user.click(screen.getByLabelText('Enable circuit breaker'));
+    expect(JSON.parse(screen.getByTestId('value').textContent)).toBeNull();
+  });
+
+  it('stores checked methods in the schema order', async () => {
+    const user = userEvent.setup();
+    render(<Harness schema={objectSchema('route')} errors={new Map()} />);
+    const methods = screen.getByRole('group', { name: 'Methods' });
+    await user.click(within(methods).getByLabelText('POST'));
+    await user.click(within(methods).getByLabelText('GET'));
+    expect(JSON.parse(screen.getByTestId('value').textContent)).toEqual({ methods: ['GET', 'POST'] });
+  });
+
+  it('pruning keeps presence objects and drops other empty values', () => {
+    const s = objectSchema('upstream');
+    expect(prune({ circuitBreaker: {}, pool: {}, healthCheck: { active: {}, passive: {} }, hashKey: '' }, s))
+      .toEqual({ circuitBreaker: {}, healthCheck: { active: {}, passive: {} } });
   });
 });

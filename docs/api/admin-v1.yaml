@@ -145,6 +145,25 @@ paths:
       responses:
         "200": {description: Schema, content: {application/json: {schema: {type: object}}}}
         "404": {$ref: "#/components/responses/Problem"}
+  /schemas/{kind}:
+    get:
+      tags: [status]
+      summary: >-
+        An object kind's JSON Schema (2020-12): every spec field with title, description, default and range.
+        Drives the console's forms and JSON editor suggestions; the gateway's decoder stays the authority
+        (config-model ObjectSchemasTest keeps the two in step). `x-presence: true` marks optional objects whose
+        presence turns a feature on (retries, circuitBreaker, health checks).
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [route, service, upstream, consumer, plugin-config, global-plugin, authz-policy, revoked-token,
+              cache-purge, certificate, settings]
+      responses:
+        "200": {description: Schema, content: {application/json: {schema: {type: object}}}}
+        "404": {$ref: "#/components/responses/Problem"}
   /gateways:
     get:
       tags: [status]

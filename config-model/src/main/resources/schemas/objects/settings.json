@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apigw.local/schemas/objects/settings.json",
+  "title": "Settings",
+  "description": "Global gateway settings (admin only).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "upstreamAllowCidrs": {
+      "title": "Upstream allow CIDRs",
+      "description": "Private/loopback ranges upstream targets may use (SSRF exemptions). Never 0.0.0.0/0.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "trustedProxies": {
+      "title": "Trusted proxies",
+      "description": "CIDRs whose X-Forwarded-For is honoured.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stripRequestHeaders": {
+      "title": "Stripped request headers",
+      "description": "Identity headers only the gateway may set; removed from client requests. Listing them replaces the default list.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [
+        "x-consumer-id",
+        "x-consumer-username",
+        "x-tenant-id",
+        "x-authenticated-user",
+        "x-authenticated-scope",
+        "x-credential-identifier",
+        "x-gateway-identity"
+      ]
+    },
+    "viaName": {
+      "title": "Via name",
+      "description": "Name in the Via header; a token.",
+      "type": "string",
+      "default": "apigw"
+    },
+    "maxRequestBodyBytes": {
+      "title": "Max request body (bytes)",
+      "description": "Hard cap for every route.",
+      "type": "integer",
+      "minimum": 1,
+      "default": 10485760
+    },
+    "defaultTimeouts": {
+      "$ref": "#/$defs/timeouts"
+    }
+  },
+  "$defs": {
+    "timeouts": {
+      "title": "Timeouts",
+      "description": "Each field is inherited separately: route, then service, then settings.defaultTimeouts, then the built-in default shown.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connectMs": {
+          "title": "Connect (ms)",
+          "description": "TCP and TLS connect. On expiry: 502.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000,
+          "default": 2000
+        },
+        "firstByteMs": {
+          "title": "First byte (ms)",
+          "description": "End of the request body to the response head. On expiry: 504.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000,
+          "default": 30000
+        },
+        "idleMs": {
+          "title": "Idle (ms)",
+          "description": "Longest silence on the upstream stream. On expiry: 504, or a stream reset after the head.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000,
+          "default": 60000
+        },
+        "totalMs": {
+          "title": "Total (ms)",
+          "description": "The whole exchange, including retries. 0 = no limit; keep 0 for long-lived streams.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400000,
+          "default": 0
+        }
+      }
+    }
+  }
+}

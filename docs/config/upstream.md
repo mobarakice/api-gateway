@@ -122,3 +122,5 @@ gateways. State survives a config change unless the upstream's definition change
 
 Source: [`Upstream`](../../config-model/src/main/java/apigw/model/Upstream.java), `ConfigValidator`,
 `Balancer`, `CircuitBreaker`, `TargetGate`, `HealthChecker`, `AddressPolicy`
+
+JSON Schema (console forms and suggestions; the decoder stays the authority): [`schemas/objects/upstream.json`](../../config-model/src/main/resources/schemas/objects/upstream.json).

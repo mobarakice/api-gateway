@@ -66,3 +66,5 @@ shared route may not use a tenant's service. The same applies between a service 
 
 Source: [`Route`](../../config-model/src/main/java/apigw/model/Route.java), `ConfigValidator`, `RouteTrie`,
 `Router` · [ADR 0012](../adr/0012-routing.md)
+
+JSON Schema (console forms and suggestions; the decoder stays the authority): [`schemas/objects/route.json`](../../config-model/src/main/resources/schemas/objects/route.json).

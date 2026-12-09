@@ -7,6 +7,7 @@ import apigw.controlplane.audit.AuditLog;
 import apigw.controlplane.auth.AdminAuth;
 import apigw.controlplane.changes.ChangeSets;
 import apigw.controlplane.changes.DryRun;
+import apigw.controlplane.changes.Envelopes;
 import apigw.controlplane.changes.Limits;
 import apigw.controlplane.changes.Publisher;
 import apigw.controlplane.store.MemoryKvStore;
@@ -32,6 +33,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -271,6 +273,24 @@ class AdminApiTest {
             assertThat(s.body().path("$schema").asText()).contains("json-schema.org");
         }
         assertThat(call("GET", "/admin/v1/plugins/nope/schema", as("viewer"), null).status()).isEqualTo(404);
+    }
+
+    @Test
+    void servesEveryObjectSchema() throws Exception {
+        for (String kind : AdminApi.OBJECT_SCHEMAS) {
+            R s = call("GET", "/admin/v1/schemas/" + kind, as("viewer"), null);
+            assertThat(s.status()).as(kind).isEqualTo(200);
+            assertThat(s.body().path("$schema").asText()).as(kind).contains("json-schema.org");
+            assertThat(s.body().path("properties").isObject()).as(kind).isTrue();
+        }
+        Set<String> cert = new TreeSet<>();
+        call("GET", "/admin/v1/schemas/certificate", as("viewer"), null).body().path("properties").fieldNames()
+                .forEachRemaining(cert::add);
+        assertThat(cert).isEqualTo(new TreeSet<>(Envelopes.CERT_FIELDS));
+        assertThat(call("GET", "/admin/v1/schemas/nope", as("viewer"), null).status()).isEqualTo(404);
+        assertThat(call("GET", "/admin/v1/schemas", as("viewer"), null).status()).isEqualTo(404);
+        assertThat(call("POST", "/admin/v1/schemas/route", as("admin"), "{}").status()).isEqualTo(405);
+        assertThat(call("GET", "/admin/v1/schemas/route", null, null).status()).isEqualTo(401);
     }
 
     @Test

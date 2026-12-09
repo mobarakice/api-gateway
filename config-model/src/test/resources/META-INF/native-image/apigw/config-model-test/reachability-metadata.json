@@ -1,0 +1,7 @@
+{
+  "resources": [
+    {
+      "glob": "schemas/objects/*.json"
+    }
+  ]
+}

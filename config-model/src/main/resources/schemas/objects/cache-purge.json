@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apigw.local/schemas/objects/cache-purge.json",
+  "title": "Cache purge",
+  "description": "Invalidates cached responses by route or by tag (ADR 0019). Set exactly one of routeId and tag.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "issuedAt"
+  ],
+  "properties": {
+    "routeId": {
+      "title": "Route",
+      "description": "ID of a route.",
+      "type": "string"
+    },
+    "tag": {
+      "title": "Tag",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "issuedAt": {
+      "title": "Issued at",
+      "description": "RFC 3339 UTC timestamp; entries cached before it are stale.",
+      "type": "string",
+      "format": "date-time",
+      "examples": [
+        "2026-11-21T10:00:00Z"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "routeId"
+      ]
+    },
+    {
+      "required": [
+        "tag"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,28 @@
+import { useId, type ReactNode } from 'react';
+import { under } from '../api/errors';
 import type { Json, JsonObject } from '../api/types';
-import { JsonInput, LinesInput, MapInput, NumberInput, Select, TextInput, TriBool } from '../components/fields';
-import { childPath, description, isObject, prune, resolve, shape, text, title, withKey, type Schema } from './model';
+import { CheckboxGroup, LinesInput, MapInput, NumberInput, Select, TextInput, TriBool } from '../components/fields';
+import { LazyJsonEditor } from '../editor/LazyJsonEditor';
+import {
+  childPath, defaultText, description, isObject, presence, prune, rangeText, resolve, shape, text, title, withKey,
+  type Schema,
+} from './model';
+
+/** What an override needs to render the field at `path` in place of the generic control. */
+export interface OverrideProps {
+  path: string;
+  schema: Schema;
+  label: string;
+  hint: string | undefined;
+  required: boolean;
+  value: Json | undefined;
+  onChange: (v: Json | undefined) => void;
+  errors: Map<string, string[]>;
+  disabled: boolean | undefined;
+}
+
+/** Returns a custom control for a path (references, targets, plugin chains), or undefined for the default. */
+export type Override = (p: OverrideProps) => ReactNode | undefined;
 
 interface NodeProps {
   schema: Schema;
@@ -12,26 +34,35 @@ interface NodeProps {
   required: boolean;
   errors: Map<string, string[]>;
   disabled?: boolean | undefined;
+  override?: Override | undefined;
 }
 
 function hintOf(s: Schema): string | undefined {
   const d = description(s);
-  const def = s.default;
-  const defText = def === undefined ? undefined : `Default: ${JSON.stringify(def)}.`;
-  return [d, defText].filter(Boolean).join(' ') || undefined;
+  const def = defaultText(s);
+  const range = rangeText(s);
+  const facts = [def === undefined ? undefined : `Default: ${def}.`, range === undefined ? undefined : `Range: ${range}.`];
+  return [d, ...facts].filter(Boolean).join(' ') || undefined;
 }
 
 function SchemaNode(p: NodeProps) {
   const s = resolve(p.schema, p.root);
+  const label = title(s, p.label);
+  const custom = p.override?.({ path: p.path, schema: s, label, hint: hintOf(s), required: p.required,
+    value: p.value, onChange: p.onChange, errors: p.errors, disabled: p.disabled });
+  if (custom !== undefined) {
+    return custom;
+  }
   const sh = shape(s, p.root);
   const errs = p.errors.get(p.path);
-  const common = { label: title(s, p.label), required: p.required, hint: hintOf(s), errors: errs, disabled: p.disabled };
+  const common = { label, required: p.required, hint: hintOf(s), errors: errs, disabled: p.disabled };
   switch (sh.kind) {
     case 'enum': {
       const opts = sh.options.map((o) => ({ value: JSON.stringify(o), label: typeof o === 'string' ? o : JSON.stringify(o) }));
       return (
-        <Select {...common} options={opts} value={p.value === undefined ? undefined : JSON.stringify(p.value)}
-          emptyLabel={s.default === undefined ? '(not set)' : `(default: ${JSON.stringify(s.default)})`}
+        <Select {...common} hint={description(s)} options={opts}
+          value={p.value === undefined ? undefined : JSON.stringify(p.value)}
+          emptyLabel={s.default === undefined ? '(not set)' : `(default: ${text(s.default)})`}
           onChange={(v) => { p.onChange(v === undefined ? undefined : JSON.parse(v) as Json); }} />
       );
     }
@@ -39,7 +70,9 @@ function SchemaNode(p: NodeProps) {
       return (
         <TextInput {...common} value={typeof p.value === 'string' ? p.value : undefined}
           maxLength={typeof s.maxLength === 'number' ? s.maxLength : undefined}
-          placeholder={typeof s.default === 'string' ? s.default : undefined} onChange={p.onChange} />
+          placeholder={typeof s.default === 'string' ? s.default
+            : Array.isArray(s.examples) && typeof s.examples[0] === 'string' ? s.examples[0] : undefined}
+          onChange={p.onChange} />
       );
     case 'number':
       return (
@@ -50,7 +83,7 @@ function SchemaNode(p: NodeProps) {
       );
     case 'boolean':
       return (
-        <TriBool {...common} value={typeof p.value === 'boolean' ? p.value : undefined}
+        <TriBool {...common} hint={description(s)} value={typeof p.value === 'boolean' ? p.value : undefined}
           defaultValue={typeof s.default === 'boolean' ? s.default : undefined} onChange={p.onChange} />
       );
     case 'list':
@@ -58,6 +91,12 @@ function SchemaNode(p: NodeProps) {
         <LinesInput {...common} numeric={sh.item !== 'string'}
           value={Array.isArray(p.value) ? p.value.filter((x): x is string | number => typeof x !== 'object') : undefined}
           errors={collect(p.errors, p.path)} onChange={(v) => { p.onChange(v); }} />
+      );
+    case 'multiEnum':
+      return (
+        <CheckboxGroup {...common} options={sh.options} errors={collect(p.errors, p.path)}
+          value={Array.isArray(p.value) ? p.value.filter((x): x is string => typeof x === 'string') : undefined}
+          onChange={(v) => { p.onChange(v); }} />
       );
     case 'stringMap':
       return (
@@ -70,7 +109,11 @@ function SchemaNode(p: NodeProps) {
     case 'array':
       return <ArrayNode {...p} schema={s} item={sh.item} />;
     case 'json':
-      return <JsonInput {...common} errors={collect(p.errors, p.path)} value={p.value} onChange={p.onChange} />;
+      return (
+        <LazyJsonEditor label={label} required={p.required} hint={hintOf(s)} value={p.value} schema={s} root={p.root}
+          errors={under(p.errors, p.path)} disabled={p.disabled} minLines={3}
+          onChange={(v, valid) => { if (valid) { p.onChange(v); } }} />
+      );
   }
 }
 
@@ -88,17 +131,43 @@ function collect(errors: Map<string, string[]>, path: string): string[] | undefi
   return out.length === 0 ? undefined : out;
 }
 
+function hasErrorsUnder(errors: Map<string, string[]>, path: string): boolean {
+  for (const k of errors.keys()) {
+    if (k === path || k.startsWith(`${path}.`) || k.startsWith(`${path}[`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** "connectMs 1000, idleMs 5000" for a collapsed group; "on"/"off" for presence groups. */
+function summary(s: Schema, value: Json | undefined): string {
+  if (presence(s)) {
+    const n = isObject(value) ? Object.keys(value).length : 0;
+    return value === undefined ? 'off' : n === 0 ? 'on, defaults' : `on, ${n} set`;
+  }
+  if (!isObject(value) || Object.keys(value).length === 0) {
+    return 'defaults';
+  }
+  const parts = Object.entries(value).map(([k, v]) => (isObject(v) || Array.isArray(v) ? k : `${k} ${text(v)}`));
+  const joined = parts.join(', ');
+  return joined.length > 60 ? `${joined.slice(0, 57)}…` : joined;
+}
+
 function ObjectNode(p: NodeProps & { properties: [string, Schema][]; requiredSet: Set<string> }) {
+  const groupId = useId();
   const obj: JsonObject = isObject(p.value) ? p.value : {};
+  const on = presence(p.schema);
   const set = (k: string, v: Json | undefined) => {
     const next = withKey(obj, k, v);
-    p.onChange(Object.keys(next).length === 0 ? undefined : next);
+    p.onChange(Object.keys(next).length === 0 && !on ? undefined : next);
   };
+  const own = p.errors.get(p.path);
   const body = p.properties.map(([k, child]) => (
     <SchemaNode key={k} schema={child} root={p.root} value={obj[k]} path={childPath(p.path, k)} label={k}
-      required={p.requiredSet.has(k)} errors={p.errors} disabled={p.disabled} onChange={(v) => { set(k, v); }} />
+      required={p.requiredSet.has(k)} errors={p.errors} disabled={p.disabled} override={p.override}
+      onChange={(v) => { set(k, v); }} />
   ));
-  const own = p.errors.get(p.path);
   if (p.path === '') {
     return (
       <div className="schema-form">
@@ -107,13 +176,28 @@ function ObjectNode(p: NodeProps & { properties: [string, Schema][]; requiredSet
       </div>
     );
   }
+  const label = title(p.schema, p.label);
+  const enabled = !on || p.value !== undefined;
+  const open = p.value !== undefined || hasErrorsUnder(p.errors, p.path);
   return (
-    <fieldset className="nested">
-      <legend>{title(p.schema, p.label)}{p.required ? ' *' : ''}</legend>
-      {description(p.schema) && <p className="hint">{description(p.schema)}</p>}
-      {own && <ul className="field-errors">{own.map((e) => <li key={e}>{e}</li>)}</ul>}
-      {body}
-    </fieldset>
+    <details className="group" open={open}>
+      <summary>
+        <span id={`${groupId}-title`}>{label}{p.required ? ' *' : ''}</span>
+        <span className="group-summary">{summary(p.schema, p.value)}</span>
+      </summary>
+      <div role="group" aria-labelledby={`${groupId}-title`} className="group-body">
+        {description(p.schema) && <p className="hint">{description(p.schema)}</p>}
+        {own && <ul className="field-errors">{own.map((e) => <li key={e}>{e}</li>)}</ul>}
+        {on && (
+          <div className="field checkbox">
+            <input id={`${groupId}-on`} type="checkbox" checked={enabled} disabled={p.disabled}
+              onChange={(e) => { p.onChange(e.target.checked ? {} : undefined); }} />
+            <label htmlFor={`${groupId}-on`}>Enable {label.toLowerCase()}</label>
+          </div>
+        )}
+        {enabled && <div className="schema-form">{body}</div>}
+      </div>
+    </details>
   );
 }
 
@@ -124,7 +208,7 @@ function ArrayNode(p: NodeProps & { item: Schema }) {
   };
   const label = title(p.schema, p.label);
   return (
-    <fieldset className="nested">
+    <fieldset className="nested field-wide">
       <legend>{label}{p.required ? ' *' : ''}</legend>
       {description(p.schema) && <p className="hint">{description(p.schema)}</p>}
       {p.errors.get(p.path) && <ul className="field-errors">{p.errors.get(p.path)?.map((e) => <li key={e}>{e}</li>)}</ul>}
@@ -132,7 +216,7 @@ function ArrayNode(p: NodeProps & { item: Schema }) {
         // Items have no identity of their own; the index is the identity.
         <div className="array-item" key={i}>
           <SchemaNode schema={p.item} root={p.root} value={it} path={childPath(p.path, i)} label={`${label} ${i + 1}`}
-            required errors={p.errors} disabled={p.disabled}
+            required errors={p.errors} disabled={p.disabled} override={p.override}
             onChange={(v) => { set(items.map((x, j) => (j === i ? (v ?? {}) : x))); }} />
           <button type="button" className="btn btn-small" disabled={p.disabled}
             onClick={() => { set(items.filter((_x, j) => j !== i)); }}>
@@ -147,12 +231,15 @@ function ArrayNode(p: NodeProps & { item: Schema }) {
   );
 }
 
-/** Renders a plugin's config form from its JSON Schema. `value` is the config object. */
+/**
+ * Renders a form from a JSON Schema (an object kind or a plugin config). `override` swaps in custom controls
+ * for some paths. Empty values are pruned so server defaults apply, except presence objects (`x-presence`).
+ */
 export function SchemaForm(props: { schema: Schema; value: Json | undefined; onChange: (v: Json | undefined) => void;
-  errors: Map<string, string[]>; label?: string; disabled?: boolean }) {
+  errors: Map<string, string[]>; label?: string; disabled?: boolean; override?: Override }) {
   return (
     <SchemaNode schema={props.schema} root={props.schema} value={props.value} path="" label={props.label ?? 'config'}
-      required={false} errors={props.errors} disabled={props.disabled}
-      onChange={(v) => { props.onChange(prune(v)); }} />
+      required={false} errors={props.errors} disabled={props.disabled} override={props.override}
+      onChange={(v) => { props.onChange(prune(v, props.schema)); }} />
   );
 }

@@ -783,6 +783,33 @@ Checks (2026-12-09; this host has no GraalVM toolchain, so Gradle ran in
   GraalVM image. Needs a host with a local GraalVM toolchain (or the fixtures honouring a Docker host override).
 - NOT RUN: Compose stack + `pnpm e2e` (no console UI change beyond schema-rendered forms).
 
+## Console: schema-driven forms, JSON editor, compact layout (2026-12-09, ADR 0028; macOS arm64, Oracle GraalVM 25.0.4, Docker Desktop, Chromium headless)
+
+- Object JSON Schemas for all 11 kinds in `config-model/.../schemas/objects/`, served at `GET /admin/v1/schemas/{kind}`.
+  `ConfigDecoder` field sets lifted to named constants (no behaviour change). `ObjectSchemasTest` checks fields,
+  defaults, enums and shared `$defs` against the decoder; `AdminApiTest.servesEveryObjectSchema` (200 per kind,
+  certificate = `Envelopes.CERT_FIELDS`, 404, 405, 401).
+- Console 0.8.0: every field of every kind in the form (collapsible groups, `x-presence` "Enable …" checkboxes that keep
+  `{}`, checkbox groups for enum arrays, default and range in each hint); "ID" is labelled "Name"; Form | JSON switch
+  with a CodeMirror 6 editor (schema suggestions with defaults, plugin config by sibling name, lint, hover), lazy-loaded
+  in a shadow root; compact layout only.
+- `./gradlew build` green. `./gradlew :config-model:nativeTest :control-plane:nativeTest` green (26 + 63 tests).
+  `ControlPlaneIT` 8/8 (JVM). Native control plane in Compose serves every schema (curl: 200 per kind, 404 unknown).
+- Console: `pnpm lint`, `pnpm typecheck`, `pnpm test` 74/74 (new: scanner/suggestion/lint suite, object schema forms,
+  presence pruning, Name label, Form/JSON switch, deferred "required" errors).
+- Bundle (gzip): main chunk 126.4 → 128.9 KB; editor chunk 130.7 KB, loaded on first JSON editor.
+- e2e (Compose, OIDC stack): 10/10 twice, incl. axe on the upstream editor with groups open and on the JSON editor
+  with suggestions open, and zero CSP violations across all sessions. One caveat: the local stack has a
+  catch-all key-auth route (`routeee`, not created by e2e) that answers 401 on every path, so the rollback test's
+  final "gateways answer 404" wait cannot pass there; for those two runs it waited for 401 instead (the rollback
+  itself published: gateway snapshot `routes=2` → `routes=1`). Unmodified, the suite needs a stack without a
+  catch-all route. Local-auth suite 3/3.
+- e2e found two CSP issues the spike missed, both fixed: Chrome's native editing added inline styles when replacing
+  a selection via `insertText` (IME/autocorrect path) and copied span backgrounds (matched brackets) into the merged
+  line. The completion list's scroll container failed axe `scrollable-region-focusable` (now a non-scrolling window of
+  12 options).
+- NOT RUN: `nativeIntegrationTest` (no gateway or request-path change).
+
 ## Known blockers
 
 - BLOCKED: reference benchmark host. The spec's reference host (2 vCPU / 4 GB, Linux) and a separate

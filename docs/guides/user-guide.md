@@ -176,9 +176,11 @@ api -X PUT "$API/settings?changeset=$CS" -d '{"spec":{"upstreamAllowCidrs":["10.
 
 All fields: [upstream](../config/upstream.md), [service](../config/service.md), [route](../config/route.md).
 
-**Console:** go to **Upstreams** → **New upstream**, set ID `echo`, and click **Add target** (host `echo`, port `8080`).
-Pick a **Balancer**, then click **Stage upstream**. Health checks, the circuit breaker, pool limits and TLS are
-under **Other fields (JSON)**.
+**Console:** go to **Upstreams** → **New upstream**, set the name `echo`, and click **Add target** (host `echo`,
+port `8080`). Pick a **Balancer**, then click **Stage upstream**. Health checks, the circuit breaker, pool limits and
+TLS are collapsed groups further down the form: open one, tick **Enable …** where there is one, and change only the
+fields you need (each shows its default and range). Or click **JSON** and type the spec: Ctrl+Space suggests every
+field with its default ([editing as JSON](../operations/admin-console.md#editing-objects)).
 
 **API:**
 
@@ -200,7 +202,7 @@ api -X PUT "$API/upstreams/echo?changeset=$CS" -d '{"spec":{
 
 ### 4.3 Service
 
-**Console:** go to **Services** → **New service**, set ID `users`, set **Upstream** to `echo`, and click **Stage service
+**Console:** go to **Services** → **New service**, set the name `users`, set **Upstream** to `echo`, and click **Stage service
 **.
 
 **API:**

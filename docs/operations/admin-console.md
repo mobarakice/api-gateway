@@ -52,6 +52,33 @@ The full walkthrough, with the console and API forms of each step, is in the use
 [change-set workflow](../guides/user-guide.md#3-the-change-set-workflow),
 [errors](../guides/user-guide.md#5-errors-and-what-to-do) and [roll back](../guides/user-guide.md#6-roll-back).
 
+## Editing objects
+
+Each object page has a **Form | JSON** switch. Both edit the same spec, and either can be staged.
+
+- **Form:** generated from the object kind's JSON Schema (`GET /admin/v1/schemas/{kind}`, files in
+  `config-model/src/main/resources/schemas/objects/`, [ADR 0028](../adr/0028-schema-driven-console.md)). Every field
+  the gateway accepts is there, with its description, default and range as the hint. Nested settings (timeouts,
+  retries, pool, health checks, circuit breaker, TLS) are collapsed groups, and a group's summary line shows what
+  is set. Groups whose presence turns a feature on (retries, circuit breaker, active and passive health checks)
+  have an **Enable …** checkbox. Enabling one with no fields set uses every default. The browser checks the
+  schema as you type. "Required" errors appear once you click **Stage**.
+- **JSON:** a code editor for the whole spec.
+  - **Ctrl+Space** (also while typing a quoted name) suggests the missing fields, with type and default,
+    required ones first. Picking one inserts it with its default and offers values: the default first, then the
+    allowed values and the names of existing services, upstreams, routes and plugin configs. In a plugin's
+    `config`, suggestions come from that plugin's schema.
+  - Hovering a field shows its description, default and range.
+  - Schema and server errors are underlined on the text and listed below the editor.
+  - **Tab** leaves the editor; **Esc** closes the suggestions.
+  - The form cannot be opened while the JSON has a syntax error.
+
+The field for a new object's key is labelled **Name**. It follows the ID rule (`[A-Za-z0-9][A-Za-z0-9._-]{0,127}`) and
+cannot be changed later.
+
+The editor runs in a shadow root so that it works under the console's CSP (no inline styles). It is loaded the
+first time a JSON editor opens.
+
 ## Configuration (production)
 
 The image serves static files only. Mount two files:

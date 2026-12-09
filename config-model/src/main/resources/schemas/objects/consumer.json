@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apigw.local/schemas/objects/consumer.json",
+  "title": "Consumer",
+  "description": "An API client: identity, roles and attributes for authorization.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "username": {
+      "title": "Username",
+      "type": "string"
+    },
+    "roles": {
+      "title": "Roles",
+      "description": "Role names for RBAC.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "attributes": {
+      "title": "Attributes",
+      "description": "String attributes for ABAC (principal.attr.<name>).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "plugins": {
+      "title": "Plugin overrides",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pluginRef"
+      },
+      "description": "Apply only to plugins already in the route chain; never authentication plugins."
+    }
+  },
+  "$defs": {
+    "pluginRef": {
+      "title": "Plugin",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "title": "Name",
+          "description": "A compiled-in plugin.",
+          "type": "string"
+        },
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean",
+          "default": true
+        },
+        "configRef": {
+          "title": "Shared config",
+          "description": "ID of a plugin config for this plugin. Use either configRef or config.",
+          "type": "string"
+        },
+        "config": {
+          "title": "Configuration",
+          "description": "Validated against the plugin's own schema.",
+          "type": "object"
+        }
+      }
+    }
+  }
+}

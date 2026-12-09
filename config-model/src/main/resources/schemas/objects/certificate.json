@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apigw.local/schemas/objects/certificate.json",
+  "title": "Certificate",
+  "description": "References to key material held outside etcd. Private keys are never stored or accepted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "certRef",
+    "keyRef"
+  ],
+  "properties": {
+    "certRef": {
+      "title": "Certificate reference",
+      "description": "File path or secret-manager name.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "keyRef": {
+      "title": "Private key reference",
+      "description": "A reference (e.g. a secret name), never the key itself.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "sni": {
+      "title": "SNI host names",
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

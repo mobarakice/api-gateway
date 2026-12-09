@@ -26,7 +26,7 @@ async function session(browser: Parameters<typeof signIn>[0], role: Parameters<t
 
 async function stageNew(page: Page, slug: string, id: string, fill: () => Promise<void>, noun: string) {
   await page.goto(`/objects/${slug}/new`);
-  await page.getByLabel(/^ID \*/).fill(id);
+  await page.getByLabel(/^Name \*/).fill(id);
   await fill();
   await page.getByRole('button', { name: `Stage ${noun}` }).click();
   await page.waitForURL(`**/objects/${slug}/${id}`);
@@ -85,6 +85,15 @@ test('editor stages an upstream, service, consumer with an API key, and a route 
     await page.getByRole('button', { name: 'Add target' }).click();
     await page.getByLabel(/^Target 1 host/).fill('echo');
     await page.getByLabel(/^Target 1 port/).fill('8080');
+    // Fields beyond the basics are in the form too, in collapsed groups; presence groups switch on.
+    await page.getByText('Circuit breaker', { exact: true }).click();
+    await page.getByLabel('Enable circuit breaker').check();
+    await page.getByLabel(/^Min calls/).fill('50');
+    await page.getByText('Health checks', { exact: true }).click();
+    await page.getByText('Active health check', { exact: true }).click();
+    await page.getByLabel('Enable active health check').check();
+    await expect(page.getByLabel(/^Interval \(ms\)/)).toHaveAccessibleDescription(/Default: 5000\. Range: 500–300000/);
+    await expectAccessible(page, 'upstream editor with groups open');
   }, 'upstream');
 
   await stageNew(page, 'services', ids.service, async () => {
@@ -103,7 +112,7 @@ test('editor stages an upstream, service, consumer with an API key, and a route 
   await expect(page.getByText(apiKey)).toHaveCount(0);
 
   await page.goto('/objects/routes/new');
-  await page.getByLabel(/^ID \*/).fill(ids.route);
+  await page.getByLabel(/^Name \*/).fill(ids.route);
   await page.getByLabel(/^Path \*/).fill(`/${ids.route}`);
   await page.getByLabel(/^Service \*/).fill(ids.service);
   await page.getByRole('button', { name: 'Add plugin' }).click();
@@ -148,21 +157,55 @@ test('a server field error from staging is shown on the field', async ({ browser
   await page.goto(`/changesets/${changeSetId}`);
   await page.getByRole('button', { name: 'Stage edits into this change set' }).click();
   await page.goto('/objects/routes/new');
-  await page.getByLabel(/^ID \*/).fill(`bad-${run}`);
+  await page.getByLabel(/^Name \*/).fill(`bad-${run}`);
   await page.getByLabel(/^Path \*/).fill('/bad');
   await page.getByLabel(/^Service \*/).fill(ids.service);
-  await page.getByText('Other fields (JSON)').click();
-  const other = page.getByLabel(/^Other fields/);
-  await other.fill('{"bogus": true}');
+  await page.getByRole('button', { name: 'JSON' }).click();
+  const editor = page.getByRole('textbox', { name: 'Route JSON' });
+  await expect(editor).toContainText(`"serviceId": "${ids.service}"`);
+  await editor.fill(`{"path": "/bad", "serviceId": "${ids.service}", "bogus": true}`);
   await page.getByRole('button', { name: 'Stage route' }).click();
-  // The control plane names the field; the console shows it on the control that holds it.
-  await expect(other).toHaveAttribute('aria-invalid', 'true');
-  await expect(other).toHaveAccessibleDescription(/bogus: unknown field/);
+  // The control plane names the field; the console shows it on the editor and on the text.
+  await expect(editor).toHaveAttribute('aria-invalid', 'true');
+  await expect(editor).toHaveAccessibleDescription(/bogus: unknown field/);
+  await expect(page.locator('.cm-lintRange-error', { hasText: '"bogus"' })).toBeVisible();
   await expect(page.getByRole('alert').filter({ hasText: 'to fix' })).toBeVisible();
   await expectAccessible(page, 'route editor with errors');
   // Nothing was staged.
   await page.goto(`/changesets/${changeSetId}`);
   await expect(page.getByRole('row')).toHaveCount(6);
+});
+
+test('the JSON view suggests every field with its default, and values', async ({ browser }) => {
+  const { page } = await session(browser, 'editor');
+  await page.goto(`/changesets/${changeSetId}`);
+  await page.getByRole('button', { name: 'Stage edits into this change set' }).click();
+  await page.goto('/objects/routes/new');
+  await page.getByRole('button', { name: 'JSON' }).click();
+  const editor = page.getByRole('textbox', { name: 'Route JSON' });
+  await editor.fill('{\n  \n}');
+  await editor.press('ArrowUp');
+  await editor.press('End');
+  await editor.press('Control+Space');
+  const list = page.getByRole('listbox');
+  await expect(list.getByRole('option', { name: /^path.*required/ })).toBeVisible();
+  await expect(list.getByRole('option', { name: /^match.*default: "prefix"/ })).toBeVisible();
+  await expectAccessible(page, 'JSON editor with suggestions');
+  await editor.pressSequentially('"time');
+  await expect(list.getByRole('option', { name: /^timeouts/ })).toBeVisible();
+  await page.waitForTimeout(100);
+  await editor.press('Enter');
+  await expect(editor).toContainText('"timeouts": {}');
+  await editor.press('Control+Space');
+  await expect(list.getByRole('option', { name: /^connectMs.*default: 2000/ })).toBeVisible();
+  await editor.press('Escape');
+  // A wrong value is marked on the text before anything is sent.
+  await editor.fill('{"path": "/x", "serviceId": "s", "match": "fuzzy"}');
+  await expect(page.locator('.cm-lintRange-error', { hasText: '"match"' })).toBeVisible();
+  await expect(editor).toHaveAccessibleDescription(/match: /);
+  // Tab leaves the editor (no keyboard trap).
+  await editor.press('Tab');
+  await expect(editor).not.toBeFocused();
 });
 
 test('publisher reviews the diff, confirms, and every gateway serves the change within 2 s', async ({ browser }) => {
@@ -209,7 +252,7 @@ test('editor revokes a token by pasting the JWT; only its hash and claims are st
     { jti: `e2e-jti-${run}`, iss: 'https://idp.e2e', exp }))}.${b64url('sig')}`;
   const id = (await import('node:crypto')).createHash('sha256').update(token).digest('hex');
   await page.goto('/objects/revoked-tokens/new');
-  await expect(page.getByLabel(/^ID \*/)).toHaveCount(0);
+  await expect(page.getByLabel(/^Name \*/)).toHaveCount(0);
   await page.getByLabel(/^JWT \*/).fill(`Bearer ${token}`);
   await expect(page.getByText(id)).toBeVisible();
   await expect(page.getByText(`e2e-jti-${run}`)).toBeVisible();
@@ -217,7 +260,7 @@ test('editor revokes a token by pasting the JWT; only its hash and claims are st
   await page.getByRole('button', { name: 'Stage revoked token' }).click();
   await page.waitForURL(`**/objects/revoked-tokens/${id}`);
   await page.goto(`/changesets/${cs}`);
-  await expect(page.getByText(`policies/revoked-tokens/${id}`)).toBeVisible();
+  await expect(page.getByRole('rowheader', { name: `policies/revoked-tokens/${id}` })).toBeVisible();
   expect(await page.content()).not.toContain(token);
   // Leave nothing behind for the next run.
   await page.getByRole('button', { name: 'Discard' }).click();

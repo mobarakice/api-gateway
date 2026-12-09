@@ -1,13 +1,14 @@
 import { useId, useMemo } from 'react';
 import { under } from '../api/errors';
-import { useChangeSet, useList, usePlugins, usePluginSchema } from '../api/hooks';
+import { useKindSchema, useList, usePlugins, usePluginSchema, useRefIds } from '../api/hooks';
 import type { Json, JsonObject } from '../api/types';
 import { useActiveChangeSet } from '../components/ActiveChangeSet';
-import { Field, JsonInput, LinesInput, MapInput, NumberInput, Select, TextInput, TriBool } from '../components/fields';
-import type { FieldDef, KindDef } from '../kinds';
-import { isObject, text, withKey } from '../schema/model';
-import { SchemaForm } from '../schema/SchemaForm';
+import { Field, NumberInput, Select, TextInput, TriBool } from '../components/fields';
+import type { KindDef, Widget } from '../kinds';
+import { isObject, rangeText, schemaAt, withKey, type Schema } from '../schema/model';
+import { SchemaForm, type Override, type OverrideProps } from '../schema/SchemaForm';
 import { validate } from '../schema/validate';
+import { SpecJsonEditor } from './SpecJsonEditor';
 
 type Errors = Map<string, string[]>;
 
@@ -15,40 +16,24 @@ function obj(v: Json | undefined): JsonObject {
   return isObject(v) ? v : {};
 }
 
-function strings(v: Json | undefined): string[] | undefined {
-  return Array.isArray(v) ? v.map(text) : undefined;
+function str(v: Json | undefined): string | undefined {
+  return typeof v === 'string' ? v : undefined;
 }
 
-function stringMap(v: Json | undefined): Record<string, string> | undefined {
-  return isObject(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, text(x)])) : undefined;
-}
-
-/** IDs offered for a reference: live objects plus ones staged in the active change set. */
-function RefInput(p: { def: Extract<FieldDef, { type: 'ref' }>; value: string | undefined; errors: string[] | undefined;
-  onChange: (v: string | undefined) => void; disabled: boolean }) {
-  const live = useList(p.def.collection, undefined, 500);
+/** A free-text ID with the live and staged IDs of `collection` offered as suggestions. */
+function RefInput(p: { label: string; hint: string | undefined; required: boolean; collection: string;
+  value: string | undefined; errors: string[] | undefined; onChange: (v: string | undefined) => void;
+  disabled: boolean }) {
   const active = useActiveChangeSet();
-  const cs = useChangeSet(active.id);
+  const ids = useRefIds(p.collection, active.id);
   const listId = useId();
-  const ids = useMemo(() => {
-    const out = new Set<string>();
-    for (const o of live.data?.items ?? []) {
-      out.add(o.id);
-    }
-    for (const op of cs.data?.items ?? []) {
-      if (op.action === 'PUT' && op.key.startsWith(`${p.def.collection}/`)) {
-        out.add(op.key.slice(p.def.collection.length + 1));
-      }
-    }
-    return [...out].sort();
-  }, [live.data, cs.data, p.def.collection]);
   return (
-    <Field label={p.def.label} required={p.def.required} hint={p.def.hint ?? `ID of a ${p.def.collection.replace(/s$/, '')}.`}
-      errors={p.errors}>
+    <Field label={p.label} required={p.required} errors={p.errors}
+      hint={p.hint ?? `Name of an existing ${p.collection.replace(/s$/, '')}.`}>
       {(id, d, invalid) => (
         <>
           <input id={id} list={listId} value={p.value ?? ''} aria-describedby={d} aria-invalid={invalid || undefined}
-            required={p.def.required} disabled={p.disabled} autoComplete="off" spellCheck={false}
+            required={p.required} disabled={p.disabled} autoComplete="off" spellCheck={false}
             onChange={(e) => { p.onChange(e.target.value === '' ? undefined : e.target.value); }} />
           <datalist id={listId}>{ids.map((x) => <option key={x} value={x} />)}</datalist>
         </>
@@ -57,33 +42,31 @@ function RefInput(p: { def: Extract<FieldDef, { type: 'ref' }>; value: string | 
   );
 }
 
-function TargetsEditor(p: { value: Json | undefined; errors: Errors; onChange: (v: Json | undefined) => void;
-  disabled: boolean }) {
+function TargetsEditor(p: OverrideProps & { root: Schema }) {
   const rows = Array.isArray(p.value) ? p.value.map(obj) : [];
+  const weight = schemaAt(p.schema, p.root, [0, 'weight']);
   const set = (next: JsonObject[]) => {
     p.onChange(next.length === 0 ? undefined : next);
   };
   const edit = (i: number, k: string, v: Json | undefined) => {
-    set(rows.map((r, j) => {
-      if (j !== i) {
-        return r;
-      }
-      return withKey(r, k, v);
-    }));
+    set(rows.map((r, j) => (j === i ? withKey(r, k, v) : r)));
   };
+  const own = p.errors.get('targets');
   return (
-    <fieldset className="nested">
-      <legend>Targets *</legend>
-      {p.errors.get('targets') && <ul className="field-errors">{p.errors.get('targets')?.map((e) => <li key={e}>{e}</li>)}</ul>}
+    <fieldset className="nested field-wide">
+      <legend>{p.label}{p.required ? ' *' : ''}</legend>
+      {p.hint && <p className="hint">{p.hint}</p>}
+      {own && <ul className="field-errors">{own.map((e) => <li key={e}>{e}</li>)}</ul>}
       {rows.map((r, i) => (
         <div className="row-fields" key={i}>
-          <TextInput label={`Target ${i + 1} host`} required value={typeof r.host === 'string' ? r.host : undefined}
+          <TextInput label={`Target ${i + 1} host`} required value={str(r.host)}
             errors={p.errors.get(`targets[${i}].host`)} disabled={p.disabled}
             onChange={(v) => { edit(i, 'host', v); }} />
           <NumberInput label={`Target ${i + 1} port`} required integer min={1} max={65535}
             value={typeof r.port === 'number' ? r.port : undefined} errors={p.errors.get(`targets[${i}].port`)}
             disabled={p.disabled} onChange={(v) => { edit(i, 'port', v); }} />
-          <NumberInput label={`Target ${i + 1} weight`} integer min={1} placeholder="1"
+          <NumberInput label={`Target ${i + 1} weight`} integer min={1} max={1000} placeholder="1"
+            hint={weight === undefined ? undefined : `Range: ${rangeText(weight) ?? ''}.`}
             value={typeof r.weight === 'number' ? r.weight : undefined} errors={p.errors.get(`targets[${i}].weight`)}
             disabled={p.disabled} onChange={(v) => { edit(i, 'weight', v); }} />
           <button type="button" className="btn btn-small" disabled={p.disabled}
@@ -110,16 +93,16 @@ export function PluginConfig(p: { plugin: string | undefined; value: Json | unde
     return m;
   }, [schema.data, p.value, p.errors]);
   if (p.plugin === undefined) {
-    return <p className="hint">Choose a plugin to configure it.</p>;
+    return <p className="hint field-wide">Choose a plugin to configure it.</p>;
   }
   if (schema.isPending) {
-    return <p role="status">Loading the {p.plugin} schema…</p>;
+    return <p role="status" className="field-wide">Loading the {p.plugin} schema…</p>;
   }
   if (schema.isError) {
-    return <p className="alert alert-error" role="alert">Could not load the {p.plugin} schema.</p>;
+    return <p className="alert alert-error field-wide" role="alert">Could not load the {p.plugin} schema.</p>;
   }
   return (
-    <fieldset className="nested plugin-config">
+    <fieldset className="nested plugin-config field-wide">
       <legend>{p.label}</legend>
       <SchemaForm schema={schema.data} value={p.value} errors={merged} onChange={p.onChange} disabled={p.disabled}
         label={p.label} />
@@ -141,20 +124,16 @@ export function PluginSelect(p: { label: string; value: string | undefined; onCh
   );
 }
 
-function PluginsEditor(p: { label: string; hint?: string | undefined; value: Json | undefined; errors: Errors;
-  onChange: (v: Json | undefined) => void; disabled: boolean }) {
+/** An ordered plugin chain: one compact row per plugin, its config collapsed below it. */
+function PluginsEditor(o: OverrideProps) {
+  const p = { ...o, disabled: o.disabled === true };
   const refs = Array.isArray(p.value) ? p.value.map(obj) : [];
   const configs = useList('plugin-configs', undefined, 500);
   const set = (next: JsonObject[]) => {
     p.onChange(next.length === 0 ? undefined : next);
   };
   const edit = (i: number, k: string, v: Json | undefined) => {
-    set(refs.map((r, j) => {
-      if (j !== i) {
-        return r;
-      }
-      return withKey(r, k, v);
-    }));
+    set(refs.map((r, j) => (j === i ? withKey(r, k, v) : r)));
   };
   const move = (i: number, d: -1 | 1) => {
     const next = [...refs];
@@ -164,39 +143,46 @@ function PluginsEditor(p: { label: string; hint?: string | undefined; value: Jso
       set(next);
     }
   };
+  const own = p.errors.get('plugins');
   return (
-    <fieldset className="nested">
+    <fieldset className="nested field-wide">
       <legend>{p.label}</legend>
       {p.hint && <p className="hint">{p.hint}</p>}
-      {p.errors.get('plugins') && <ul className="field-errors">{p.errors.get('plugins')?.map((e) => <li key={e}>{e}</li>)}</ul>}
+      {own && <ul className="field-errors">{own.map((e) => <li key={e}>{e}</li>)}</ul>}
       {refs.map((r, i) => {
-        const name = typeof r.name === 'string' ? r.name : undefined;
+        const name = str(r.name);
         const n = `Plugin ${i + 1}`;
         const shared = (configs.data?.items ?? []).filter((c) => c.spec.plugin === name);
         const errs = under(p.errors, `plugins[${i}]`);
+        const configErrors = [...errs.keys()].some((k) => k === 'config' || k.startsWith('config.')
+          || k.startsWith('config['));
         return (
           <div className="plugin-ref" key={i}>
-            <h4>{n}{name ? `: ${name}` : ''}</h4>
-            <PluginSelect label={`${n} name`} value={name} errors={errs.get('name')} disabled={p.disabled}
-              onChange={(v) => { edit(i, 'name', v); }} />
-            <TriBool label={`${n} enabled`} defaultValue value={typeof r.enabled === 'boolean' ? r.enabled : undefined}
-              errors={errs.get('enabled')} disabled={p.disabled} onChange={(v) => { edit(i, 'enabled', v); }} />
-            <Select label={`${n} shared config`} value={typeof r.configRef === 'string' ? r.configRef : undefined}
-              emptyLabel="(none: inline config below)" errors={errs.get('configRef')} disabled={p.disabled}
-              options={shared.map((c) => ({ value: c.id, label: c.id }))}
-              onChange={(v) => { edit(i, 'configRef', v); }} />
-            {r.configRef === undefined && (
-              <PluginConfig plugin={name} value={r.config} errors={under(errs, 'config')} disabled={p.disabled}
-                label={`${n} configuration`} onChange={(v) => { edit(i, 'config', v); }} />
-            )}
-            <div className="actions">
-              <button type="button" className="btn btn-small" disabled={p.disabled || i === 0}
-                onClick={() => { move(i, -1); }}>Move {n} up</button>
-              <button type="button" className="btn btn-small" disabled={p.disabled || i === refs.length - 1}
-                onClick={() => { move(i, 1); }}>Move {n} down</button>
-              <button type="button" className="btn btn-small" disabled={p.disabled}
-                onClick={() => { set(refs.filter((_r, j) => j !== i)); }}>Remove {n}</button>
+            <div className="plugin-row">
+              <PluginSelect label={`${n} name`} value={name} errors={errs.get('name')} disabled={p.disabled}
+                onChange={(v) => { edit(i, 'name', v); }} />
+              <TriBool label={`${n} enabled`} defaultValue value={typeof r.enabled === 'boolean' ? r.enabled : undefined}
+                errors={errs.get('enabled')} disabled={p.disabled} onChange={(v) => { edit(i, 'enabled', v); }} />
+              <Select label={`${n} shared config`} value={str(r.configRef)}
+                emptyLabel="(none: inline config)" errors={errs.get('configRef')} disabled={p.disabled}
+                options={shared.map((c) => ({ value: c.id, label: c.id }))}
+                onChange={(v) => { edit(i, 'configRef', v); }} />
+              <div className="row-actions">
+                <button type="button" className="btn btn-small" disabled={p.disabled || i === 0}
+                  aria-label={`Move ${n} up`} onClick={() => { move(i, -1); }}>Up</button>
+                <button type="button" className="btn btn-small" disabled={p.disabled || i === refs.length - 1}
+                  aria-label={`Move ${n} down`} onClick={() => { move(i, 1); }}>Down</button>
+                <button type="button" className="btn btn-small" disabled={p.disabled}
+                  onClick={() => { set(refs.filter((_r, j) => j !== i)); }}>Remove {n}</button>
+              </div>
             </div>
+            {r.configRef === undefined && name !== undefined && (
+              <details className="group" open={r.config !== undefined || configErrors || i === refs.length - 1}>
+                <summary>{n} configuration</summary>
+                <PluginConfig plugin={name} value={r.config} errors={under(errs, 'config')} disabled={p.disabled}
+                  label={`${n} configuration`} onChange={(v) => { edit(i, 'config', v); }} />
+              </details>
+            )}
           </div>
         );
       })}
@@ -206,86 +192,79 @@ function PluginsEditor(p: { label: string; hint?: string | undefined; value: Jso
   );
 }
 
-function FieldEditor(p: { def: FieldDef; spec: JsonObject; id: string | undefined; errors: Errors;
-  set: (k: string, v: Json | undefined) => void; disabled: boolean }) {
-  const { def, spec } = p;
-  const v = spec[def.key];
-  const errs = p.errors.get(def.key);
-  const on = (x: Json | undefined) => {
-    p.set(def.key, x);
-  };
-  switch (def.type) {
-    case 'text':
-      return <TextInput label={def.label} required={def.required} hint={def.hint} placeholder={def.placeholder}
-        value={typeof v === 'string' ? v : undefined} errors={errs} disabled={p.disabled} onChange={on} />;
-    case 'number':
-      return <NumberInput label={def.label} required={def.required} hint={def.hint} integer={def.integer ?? false}
-        value={typeof v === 'number' ? v : undefined} errors={errs} disabled={p.disabled} onChange={on} />;
-    case 'bool':
-      return <TriBool label={def.label} hint={def.hint} defaultValue={def.defaultValue}
-        value={typeof v === 'boolean' ? v : undefined} errors={errs} disabled={p.disabled} onChange={on} />;
-    case 'lines':
-      return <LinesInput label={def.label} required={def.required} hint={def.hint} value={strings(v)} errors={errs}
-        disabled={p.disabled} onChange={on} />;
-    case 'map':
-      return <MapInput label={def.label} required={def.required} hint={def.hint} value={stringMap(v)} errors={errs}
-        disabled={p.disabled} onChange={on} />;
-    case 'select':
-      return <Select label={def.label} required={def.required} hint={def.hint} emptyLabel={def.defaultLabel}
-        options={def.options.map((o) => ({ value: o, label: o }))} value={typeof v === 'string' ? v : undefined}
-        errors={errs} disabled={p.disabled} onChange={on} />;
+function widget(w: Widget, o: OverrideProps, root: Schema, id: string | undefined, spec: JsonObject) {
+  const disabled = o.disabled === true;
+  switch (w.type) {
     case 'ref':
-      return <RefInput def={def} value={typeof v === 'string' ? v : undefined} errors={errs} disabled={p.disabled}
-        onChange={on} />;
+      return <RefInput label={o.label} hint={o.hint} required={o.required} collection={w.collection}
+        value={str(o.value)} errors={o.errors.get(o.path)} disabled={disabled} onChange={o.onChange} />;
     case 'targets':
-      return <TargetsEditor value={v} errors={p.errors} disabled={p.disabled} onChange={on} />;
+      return <TargetsEditor {...o} root={root} />;
     case 'plugins':
-      return <PluginsEditor label={def.label} hint={def.hint} value={v} errors={p.errors} disabled={p.disabled}
-        onChange={on} />;
+      return <PluginsEditor {...o} />;
     case 'pluginName':
-      return <PluginSelect label={def.label} value={typeof v === 'string' ? v : undefined} errors={errs}
-        disabled={p.disabled} onChange={on} />;
+      return <PluginSelect label={o.label} hint={o.hint} value={str(o.value)} errors={o.errors.get(o.path)}
+        disabled={disabled} onChange={o.onChange} />;
     case 'pluginConfig': {
-      const plugin = def.pluginField === undefined ? p.id : spec[def.pluginField];
-      return <PluginConfig plugin={typeof plugin === 'string' ? plugin : undefined} value={v} label={def.label}
-        errors={under(p.errors, def.key)} disabled={p.disabled} onChange={on} />;
+      const plugin = w.pluginField === undefined ? id : spec[w.pluginField];
+      return <PluginConfig plugin={typeof plugin === 'string' ? plugin : undefined} value={o.value} label={o.label}
+        errors={under(o.errors, o.path)} disabled={disabled} onChange={o.onChange} />;
     }
   }
 }
 
-/**
- * Structured editor for one object's spec. Fields the kind does not model (timeouts, retries,
- * health checks, ...) are edited as JSON so nothing in a stored object is lost or hidden.
- */
-export function ObjectForm(p: { kind: KindDef; id: string | undefined; spec: JsonObject;
-  onChange: (spec: JsonObject) => void; errors: Errors; disabled: boolean }) {
-  const managed = new Set(p.kind.fields.map((f) => f.key));
-  const other: JsonObject = Object.fromEntries(Object.entries(p.spec).filter(([k]) => !managed.has(k)));
-  const set = (k: string, v: Json | undefined) => {
-    p.onChange(withKey(p.spec, k, v));
-  };
-  const otherErrors: string[] = [];
-  for (const [path, msgs] of p.errors) {
-    const top = path.split(/[.[]/)[0] ?? '';
-    if (path !== '' && !managed.has(top) && path !== 'tenantId') {
-      otherErrors.push(...msgs.map((m) => `${path}: ${m}`));
+/** Client-side schema errors; "required" ones only once the user tried to stage (not while filling in). */
+export function clientErrors(schema: Schema | undefined, spec: JsonObject, attempted: boolean): Errors {
+  const out: Errors = new Map();
+  if (schema === undefined) {
+    return out;
+  }
+  for (const [k, msgs] of validate(schema, spec)) {
+    const keep = attempted ? msgs : msgs.filter((m) => m !== 'required');
+    if (keep.length > 0) {
+      out.set(k, keep);
     }
   }
+  return out;
+}
+
+/**
+ * Form for one object's spec, rendered from the kind's JSON Schema: every field the gateway accepts,
+ * with its description, default and range. Some paths use custom controls (`kind.widgets`).
+ */
+export function ObjectForm(p: { kind: KindDef; id: string | undefined; spec: JsonObject;
+  onChange: (spec: JsonObject) => void; errors: Errors; disabled: boolean; attempted: boolean }) {
+  const schema = useKindSchema(p.kind.schema);
+  const merged = useMemo(() => {
+    const m = new Map(p.errors);
+    for (const [k, v] of clientErrors(schema.data, p.spec, p.attempted)) {
+      m.set(k, [...new Set([...(m.get(k) ?? []), ...v])]);
+    }
+    return m;
+  }, [schema.data, p.spec, p.errors, p.attempted]);
+  if (schema.isPending) {
+    return <p role="status">Loading the {p.kind.singular} schema…</p>;
+  }
+  if (schema.isError) {
+    return (
+      <>
+        <p className="alert alert-error" role="alert">
+          Could not load the {p.kind.singular} schema; edit the {p.kind.singular} as JSON.
+        </p>
+        <SpecJsonEditor kind={p.kind} id={p.id} spec={p.spec} errors={p.errors} disabled={p.disabled}
+          onChange={(s) => { if (s !== undefined) { p.onChange(s); } }} />
+      </>
+    );
+  }
+  const root = schema.data;
+  const override: Override = (o) => {
+    const w = p.kind.widgets[o.path];
+    return w === undefined ? undefined : widget(w, o, root, p.id, p.spec);
+  };
   return (
     <div className="object-form">
-      {p.kind.fields.map((def) => (
-        <FieldEditor key={def.key} def={def} spec={p.spec} id={p.id} errors={p.errors} set={set} disabled={p.disabled} />
-      ))}
-      <details className="advanced" open={Object.keys(other).length > 0 || otherErrors.length > 0}>
-        <summary>Other fields (JSON)</summary>
-        <JsonInput label="Other fields" rows={6} value={Object.keys(other).length === 0 ? undefined : other}
-          hint="Any further spec fields, e.g. timeouts, retries, healthCheck, circuitBreaker, pool (see docs/operations/configuration.md)."
-          errors={otherErrors.length === 0 ? undefined : otherErrors} disabled={p.disabled}
-          onChange={(v) => {
-            const next: JsonObject = Object.fromEntries(Object.entries(p.spec).filter(([k]) => managed.has(k)));
-            p.onChange({ ...(isObject(v) ? v : {}), ...next });
-          }} />
-      </details>
+      <SchemaForm schema={root} value={p.spec} errors={merged} disabled={p.disabled} override={override}
+        label={p.kind.singular} onChange={(v) => { p.onChange(isObject(v) ? v : {}); }} />
     </div>
   );
 }
