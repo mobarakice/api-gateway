@@ -8,9 +8,13 @@ import apigw.core.plugin.PluginConfigException;
 import apigw.core.plugin.PluginContext;
 import apigw.core.plugin.PluginFactory;
 import apigw.core.plugin.RequestPlugin;
+import apigw.core.pipeline.RequestValidator;
 import apigw.model.ConfigError;
 import apigw.plugins.support.Configs;
+import apigw.plugins.support.Patterns;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.google.re2j.Matcher;
+import com.google.re2j.Pattern;
 import io.vertx.core.MultiMap;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -22,12 +26,17 @@ import java.util.Set;
 
 /**
  * {@code request-transform}: rewrites what is sent upstream. Config:
- * <pre>{"path": {"stripPrefix": "/api", "addPrefix": "/v2"} | {"template": "/users/{id}/profile"},
+ * <pre>{"path": {"stripPrefix": "/api", "addPrefix": "/v2"} | {"template": "/users/{id}/profile"}
+ *           | {"regex": {"pattern": "^/v1/users/([0-9]+)$", "replacement": "/users/$1"}},
  *  "query": {"remove": ["debug"], "rename": {"q": "query"}, "set": {"src": "gw"}, "add": {"tag": "a"}},
  *  "headers": {"rename": {"x-old": "x-new"}}}</pre>
  * Templates substitute the route's path parameters (raw, as matched). Query edits work on raw
  * (still-encoded) keys; configured values are percent-encoded at compile time. Order: path, then query
  * remove, rename, set, add; then header renames. Header set/add/remove belong to the {@code headers} plugin.
+ * A regex rewrite (RE2J, ADR 0027) replaces the first match in the raw path with the replacement, where
+ * {@code $1}..{@code $9}, {@code ${n}} and {@code ${name}} insert groups and {@code $$} a literal {@code $};
+ * a path that does not match is left as it is. A rewritten path that breaks the ADR 0013 path policy
+ * (e.g. a capture that produces {@code //}) gets 400 rather than being forwarded.
  */
 public final class RequestTransformPluginFactory implements PluginFactory {
 
@@ -43,7 +52,7 @@ public final class RequestTransformPluginFactory implements PluginFactory {
 
     @Override
     public String version() {
-        return "1.0.0";
+        return "1.1.0";
     }
 
     @Override
@@ -68,12 +77,15 @@ public final class RequestTransformPluginFactory implements PluginFactory {
         PathRule path = PathRule.NONE;
         JsonNode p = config.get("path");
         if (p != null && !p.isNull()) {
-            Configs.known(p, "path", Set.of("stripPrefix", "addPrefix", "template"), errors);
+            Configs.known(p, "path", Set.of("stripPrefix", "addPrefix", "template", "regex"), errors);
             String strip = Configs.string(p, "path", "stripPrefix", "", errors);
             String add = Configs.string(p, "path", "addPrefix", "", errors);
             String template = Configs.string(p, "path", "template", "", errors);
-            if (!template.isEmpty() && (!strip.isEmpty() || !add.isEmpty())) {
-                errors.add(new ConfigError("path", "use either template or stripPrefix/addPrefix"));
+            RegexRule regex = p.hasNonNull("regex") ? regexRule(p.get("regex"), errors) : null;
+            int kinds = (template.isEmpty() ? 0 : 1) + (strip.isEmpty() && add.isEmpty() ? 0 : 1)
+                    + (p.hasNonNull("regex") ? 1 : 0);
+            if (kinds > 1) {
+                errors.add(new ConfigError("path", "use one of template, regex or stripPrefix/addPrefix"));
             }
             for (String[] f : new String[][] {{"stripPrefix", strip}, {"addPrefix", add}}) {
                 if (!f[1].isEmpty() && !pathText(f[1], false)) {
@@ -81,7 +93,7 @@ public final class RequestTransformPluginFactory implements PluginFactory {
                 }
             }
             String[] parts = template.isEmpty() ? new String[0] : templateParts(template, errors);
-            path = new PathRule(strip, add, parts);
+            path = new PathRule(strip, add, parts, regex);
         }
         QueryRule query = QueryRule.NONE;
         JsonNode q = config.get("query");
@@ -154,6 +166,82 @@ public final class RequestTransformPluginFactory implements PluginFactory {
         return out;
     }
 
+    private static RegexRule regexRule(JsonNode r, List<ConfigError> errors) {
+        Configs.known(r, "path.regex", Set.of("pattern", "replacement"), errors);
+        if (r == null || !r.isObject()) {
+            return null;
+        }
+        String source = Configs.string(r, "path.regex", "pattern", null, errors);
+        String replacement = Configs.string(r, "path.regex", "replacement", null, errors);
+        Pattern pattern = source == null ? null : Patterns.compile(source, false, "path.regex.pattern", errors);
+        if (pattern == null || replacement == null) {
+            return null;
+        }
+        // Alternating literal, group index, literal, ...
+        List<String> lits = new ArrayList<>();
+        List<Integer> groups = new ArrayList<>();
+        StringBuilder lit = new StringBuilder();
+        for (int i = 0; i < replacement.length(); i++) {
+            char c = replacement.charAt(i);
+            if (c != '$') {
+                lit.append(c);
+                continue;
+            }
+            if (i + 1 >= replacement.length()) {
+                errors.add(new ConfigError("path.regex.replacement", "trailing $ (use $$ for a literal $)"));
+                return null;
+            }
+            char d = replacement.charAt(i + 1);
+            int group;
+            if (d == '$') {
+                lit.append('$');
+                i++;
+                continue;
+            } else if (d >= '0' && d <= '9') {
+                group = d - '0';
+                i++;
+            } else if (d == '{') {
+                int end = replacement.indexOf('}', i + 2);
+                if (end < 0) {
+                    errors.add(new ConfigError("path.regex.replacement", "unclosed ${"));
+                    return null;
+                }
+                String ref = replacement.substring(i + 2, end);
+                Integer named = pattern.namedGroups().get(ref);
+                if (named != null) {
+                    group = named;
+                } else if (!ref.isEmpty() && ref.length() <= 2 && ref.chars().allMatch(Character::isDigit)) {
+                    group = Integer.parseInt(ref);
+                } else {
+                    errors.add(new ConfigError("path.regex.replacement", "unknown group '" + ref + "'"));
+                    return null;
+                }
+                i = end;
+            } else {
+                errors.add(new ConfigError("path.regex.replacement", "$ must be followed by a group or $"));
+                return null;
+            }
+            if (group > pattern.groupCount()) {
+                errors.add(new ConfigError("path.regex.replacement", "group " + group + " does not exist"));
+                return null;
+            }
+            lits.add(lit.toString());
+            lit.setLength(0);
+            groups.add(group);
+        }
+        lits.add(lit.toString());
+        String literal = String.join("", lits);
+        if (!literal.isEmpty() && !pathText(literal, true)) {
+            errors.add(new ConfigError("path.regex.replacement", "literal text must contain only path characters"));
+            return null;
+        }
+        int[] groupIdx = new int[groups.size()];
+        for (int i = 0; i < groupIdx.length; i++) {
+            groupIdx[i] = groups.get(i);
+        }
+        return new RegexRule(pattern, lits.toArray(String[]::new), groupIdx);
+    }
+
     private static String[] templateParts(String template, List<ConfigError> errors) {
         // Alternating literal, param, literal, ...; params are {name}.
         List<String> parts = new ArrayList<>();
@@ -224,8 +312,26 @@ public final class RequestTransformPluginFactory implements PluginFactory {
         return b.toString();
     }
 
-    record PathRule(String strip, String add, String[] template) {
-        static final PathRule NONE = new PathRule("", "", new String[0]);
+    record PathRule(String strip, String add, String[] template, RegexRule regex) {
+        static final PathRule NONE = new PathRule("", "", new String[0], null);
+    }
+
+    /** Compiled regex rewrite: {@code literals.length == groups.length + 1}. */
+    record RegexRule(Pattern pattern, String[] literals, int[] groups) {
+
+        /** The rewritten path, or {@code null} when the pattern does not match. */
+        String apply(String p) {
+            Matcher m = pattern.matcher(p);
+            if (!m.find()) {
+                return null;
+            }
+            StringBuilder b = new StringBuilder(p.length() + 32).append(p, 0, m.start()).append(literals[0]);
+            for (int i = 0; i < groups.length; i++) {
+                String g = m.group(groups[i]);
+                b.append(g == null ? "" : g).append(literals[i + 1]);
+            }
+            return b.append(p, m.end(), p.length()).toString();
+        }
     }
 
     record QueryRule(Set<String> remove, Map<String, String> rename, Map<String, String> set,
@@ -242,7 +348,16 @@ public final class RequestTransformPluginFactory implements PluginFactory {
                 int qi = uri.indexOf('?');
                 String p = qi < 0 ? uri : uri.substring(0, qi);
                 String q = qi < 0 ? null : uri.substring(qi + 1);
-                if (path != PathRule.NONE) {
+                if (path.regex() != null) {
+                    String rewritten = path.regex().apply(p);
+                    if (rewritten != null) {
+                        // Captured text can form "//" or dot segments; never forward what the gateway would reject.
+                        if (!RequestValidator.validPath(rewritten)) {
+                            return exchange.respond(400, "Bad Request");
+                        }
+                        p = rewritten;
+                    }
+                } else if (path != PathRule.NONE) {
                     p = rewritePath(exchange, p);
                 }
                 if (query != QueryRule.NONE) {

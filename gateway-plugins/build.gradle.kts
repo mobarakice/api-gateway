@@ -10,6 +10,7 @@ dependencies {
     implementation(libs.slf4j.api)
     implementation(libs.jackson.databind)
     implementation(libs.caffeine)
+    implementation(libs.re2j)
     testImplementation(libs.awaitility)
     testRuntimeOnly(project(":gateway-observability"))
 }

@@ -745,6 +745,44 @@ Checks:
 - NOT RUN (stopped before completion): `nativeIntegrationTest` for `ControlPlaneIT`/`SecurityIT`; Compose image rebuild
   and `pnpm e2e` (new case "editor revokes a token by pasting the JWT", axe). Run both before release.
 
+## uri-blocker, header-blocker, regex rewrite (2026-12-08, ADR 0027; Linux x86_64, Oracle GraalVM 25.0.4 in Docker)
+
+Built:
+- **Dependency:** RE2J 1.9 (`com.google.re2j:re2j`), linear-time regex. Native Image: the jar has no reflection,
+  `Unsafe`, resources, JNI or `ServiceLoader` (checked); no metadata needed.
+- **`uri-blocker`** (ACCESS 3100): RE2 `block` patterns combined into one alternation, `allow` exceptions,
+  `caseInsensitive`, `matchQuery`, `status`. Encoded unreserved characters decoded before matching (`/%61dmin`).
+- **`header-blocker`** (ACCESS 3050): rules on exact `values`, `prefix`, RE2 `regex` or `missing`; any rule, any value.
+- **`request-transform` 1.1.0:** `path.regex {pattern, replacement}` (`$1`, `${n}`, `${name}`, `$$`), validated at
+  compile time; a rewritten path that fails the ADR 0013 path policy gets 400. `RequestValidator.validPath` now public.
+- **Docs:** ADR 0027, `docs/plugins/uri-blocker.md`, `header-blocker.md`, `request-transform.md`, plugin index,
+  plugin-execution diagram, user guide, threat model, ADR index, CLAUDE.md.
+
+Checks (2026-12-09; this host has no GraalVM toolchain, so Gradle ran in
+`container-registry.oracle.com/graalvm/native-image:25.0.4-ol10`, the console in `node:22`; Docker Desktop VM 8 GB):
+- `./gradlew build` green: 252 unit tests (config-model 21, control-plane 62, gateway-app 40, gateway-config 20,
+  gateway-core 18, gateway-observability 22, gateway-plugins 36, gateway-proxy 33), Checkstyle, SpotBugs, OSV scan
+  (incl. RE2J). New: `BlockerPluginFactoriesTest` 4/4; `TrafficPipelineTest` 16/16 incl.
+  `uriBlockerRunsBeforeAuthenticationAndResistsEncodingTricks`, `headerBlockerRefusesByValuePrefixRegexAndAbsence`,
+  `requestTransformRegexRewritesAndGuardsThePathPolicy`.
+- `./gradlew nativeTest` green: same 252 tests as native images, all modules.
+- `:gateway-app:nativeCompile` OK (54 MB). `nativeCompile` needs `--max-workers=1` in an 8 GB VM (two parallel
+  native-image builds were OOM-killed, exit 137).
+- Integration (Testcontainers, real Redis): `TrafficIT` 4/4 JVM and native (new `pluginSmoke` cases for all three
+  features); `SecurityIT` 1/1 and `ProxyIT` 1/1 JVM and native.
+- Console: `pnpm lint`, `pnpm typecheck`, `pnpm test` 49/49.
+- JMH `TrafficBenchmark` (JVM, Linux x86_64 dev host, 1 fork, 5×2 s; bench exchange uses a dynamic-proxy request, so
+  upper bounds): `uriBlockerPass` (5 patterns, request let through) 1114 ± 33 ns, 48 B/op; `headerBlockerPass`
+  (3 rules incl. a regex on a 50-char user agent) 1999 ± 70 ns, 184 B/op; `requestTransformRegex` 887 ± 50 ns,
+  384 B/op; reference `ipRestriction` 37 ± 2 ns. RE2J's unanchored search is ~1 µs per pass: affordable per request,
+  but an order of magnitude above the CIDR/hash plugins. Prefer `values`/`prefix` header rules where they suffice.
+- BLOCKED in this environment (not related to this change; the same suites passed on the macOS host in earlier
+  milestones): `ConfigWorkerIT`, `EtcdClientIT`, `EtcdCheckIT`, `EtcdClusterIT`, `ControlPlaneIT`,
+  `ControlPlaneLocalLoginIT`, `ObservabilityIT` — the etcd test fixtures connect to fixed ports on `localhost`, which
+  is not the Docker host when Gradle itself runs in a container; `GatewayProcessIT` needs `ps`, absent from the
+  GraalVM image. Needs a host with a local GraalVM toolchain (or the fixtures honouring a Docker host override).
+- NOT RUN: Compose stack + `pnpm e2e` (no console UI change beyond schema-rendered forms).
+
 ## Known blockers
 
 - BLOCKED: reference benchmark host. The spec's reference host (2 vCPU / 4 GB, Linux) and a separate

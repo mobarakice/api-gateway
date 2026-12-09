@@ -8,6 +8,8 @@ import apigw.plugins.cors.CorsPluginFactory;
 import apigw.plugins.ip.IpRestrictionPluginFactory;
 import apigw.plugins.size.RequestSizeLimitPluginFactory;
 import apigw.plugins.transform.RequestTransformPluginFactory;
+import apigw.plugins.uriblock.UriBlockerPluginFactory;
+import apigw.plugins.headerblock.HeaderBlockerPluginFactory;
 import apigw.plugins.headers.HeadersPluginFactory;
 import apigw.plugins.jwt.JwtPluginFactory;
 import apigw.plugins.keyauth.KeyAuthPluginFactory;
@@ -23,6 +25,7 @@ public final class BuiltinPlugins {
         return new PluginRegistry(List.of(new HeadersPluginFactory(), new JwtPluginFactory(),
                 new KeyAuthPluginFactory(), new AuthzPluginFactory(), new CorsPluginFactory(),
                 new IpRestrictionPluginFactory(), new RequestSizeLimitPluginFactory(),
-                new RequestTransformPluginFactory(), new RateLimitPluginFactory(), new CachePluginFactory()));
+                new RequestTransformPluginFactory(), new RateLimitPluginFactory(), new CachePluginFactory(),
+                new UriBlockerPluginFactory(), new HeaderBlockerPluginFactory()));
     }
 }

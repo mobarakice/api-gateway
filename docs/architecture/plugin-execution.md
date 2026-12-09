@@ -32,7 +32,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     start["Route matched"] --> rw["REWRITE<br/>(no built-in plugins)"]
-    rw --> ac["ACCESS<br/>cors > ip-restriction > request-size-limit > jwt > key-auth > authz > rate-limit"]
+    rw --> ac["ACCESS<br/>cors > uri-blocker > header-blocker > ip-restriction > request-size-limit > jwt > key-auth > authz > rate-limit"]
     ac --> bp["BEFORE_PROXY<br/>cache > request-transform > headers"]
     bp --> tenant{tenant route without principal?}
     tenant -- yes --> deny[401]

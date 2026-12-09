@@ -130,7 +130,14 @@ class TrafficIT {
                 route("cors", "/cors", "{\"name\":\"cors\",\"config\":{\"allowOrigins\":[\"https://app.test\"]}}"),
                 route("size", "/size", "{\"name\":\"request-size-limit\",\"config\":{\"maxBytes\":4}}"),
                 route("tx", "/tx", "{\"name\":\"request-transform\",\"config\":{\"path\":{\"stripPrefix\":\"/tx\","
-                        + "\"addPrefix\":\"/v9\"},\"query\":{\"set\":{\"via\":\"gw\"}}}}")));
+                        + "\"addPrefix\":\"/v9\"},\"query\":{\"set\":{\"via\":\"gw\"}}}}"),
+                route("ub", "/ub", "{\"name\":\"uri-blocker\",\"config\":{\"block\":[\"^/ub/admin(/|$)\"],"
+                        + "\"caseInsensitive\":true}}"),
+                route("hb", "/hb", "{\"name\":\"header-blocker\",\"config\":{\"rules\":[{\"header\":"
+                        + "\"user-agent\",\"regex\":\"sqlmap\",\"caseInsensitive\":true},{\"header\":\"x-debug\","
+                        + "\"values\":[\"1\"]}]}}"),
+                route("rx", "/rx", "{\"name\":\"request-transform\",\"config\":{\"path\":{\"regex\":"
+                        + "{\"pattern\":\"^/rx/v1/(?P<kind>[a-z]+)/(.*)$\",\"replacement\":\"/svc/${kind}/$2\"}}}}")));
         return "{\"schemaVersion\":1,\"revision\":1,\"settings\":{\"upstreamAllowCidrs\":[\"127.0.0.0/8\"]},"
                 + "\"upstreams\":[{\"id\":\"u\",\"targets\":[{\"host\":\"127.0.0.1\",\"port\":" + upstream + "}]}],"
                 + "\"services\":[{\"id\":\"s\",\"upstreamId\":\"u\"}],\"routes\":[" + routes + "]}";
@@ -235,6 +242,17 @@ class TrafficIT {
                 .POST(HttpRequest.BodyPublishers.ofString("12345")).build(), HttpResponse.BodyHandlers.ofString());
         assertThat(big.statusCode()).isEqualTo(413);
         assertThat(new JsonObject(get(portB, "/tx/a?b=1").body()).getString("uri")).isEqualTo("/v9/a?b=1&via=gw");
+        // Pattern plugins (RE2J, ADR 0027) behave the same in the native binary.
+        assertThat(get(portA, "/ub/admin/x").statusCode()).isEqualTo(403);
+        assertThat(get(portB, "/ub/%41dmin").statusCode()).isEqualTo(403);
+        assertThat(get(portA, "/ub/public").statusCode()).isEqualTo(200);
+        assertThat(hits("/ub/admin/x")).isZero();
+        assertThat(get(portA, "/hb/x", "user-agent", "SQLMap/1.8").statusCode()).isEqualTo(403);
+        assertThat(get(portB, "/hb/x", "x-debug", "1").statusCode()).isEqualTo(403);
+        assertThat(get(portB, "/hb/x", "x-debug", "0").statusCode()).isEqualTo(200);
+        assertThat(new JsonObject(get(portA, "/rx/v1/books/7?q=1").body()).getString("uri"))
+                .isEqualTo("/svc/books/7?q=1");
+        assertThat(get(portB, "/rx/v1/books/").statusCode()).isEqualTo(200);
         // No secrets in logs: the Redis password never appears in either gateway's output.
         assertThat(gwA.output()).noneMatch(l -> l.contains(redis.password()));
         assertThat(gwB.output()).noneMatch(l -> l.contains(redis.password()));

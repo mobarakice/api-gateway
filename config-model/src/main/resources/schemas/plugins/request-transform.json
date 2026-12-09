@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://apigw.local/schemas/plugins/request-transform.json",
   "title": "request-transform plugin",
-  "description": "Rewrites the upstream path (prefix strip/add or a template with route parameters), query (remove, rename, set, add) and renames headers.",
+  "description": "Rewrites the upstream path (prefix strip/add, a template with route parameters, or a regex), query (remove, rename, set, add) and renames headers.",
   "type": "object",
   "additionalProperties": false,
   "minProperties": 1,
@@ -19,6 +19,19 @@
         {
           "type": "object", "additionalProperties": false, "required": ["template"],
           "properties": { "template": { "type": "string", "pattern": "^/[A-Za-z0-9\\-._~!$&'()*+,;=:@/%{}]*$" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["regex"],
+          "properties": {
+            "regex": {
+              "type": "object", "additionalProperties": false, "required": ["pattern", "replacement"],
+              "description": "RE2 pattern; the first match in the path is replaced. $1, ${n}, ${name} insert groups; $$ is a literal $.",
+              "properties": {
+                "pattern": { "type": "string", "minLength": 1, "maxLength": 1024 },
+                "replacement": { "type": "string", "pattern": "^[A-Za-z0-9\\-._~!$&'()*+,;=:@/%{}]*$" }
+              }
+            }
+          }
         }
       ]
     },

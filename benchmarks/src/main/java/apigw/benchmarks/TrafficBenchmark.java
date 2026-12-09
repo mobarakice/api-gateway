@@ -39,9 +39,10 @@ import org.openjdk.jmh.annotations.Warmup;
 /**
  * Per-request cost of the M5 traffic plugins, as compiled into a route chain: IP rules, CORS on an
  * actual response, a local token-bucket check (allowed), and a cache hit (key build, L1 lookup, purge
- * check, response headers). The exchange is a minimal stand-in whose request is a JDK dynamic proxy:
- * each request accessor costs a reflective dispatch, so these numbers are an upper bound for the
- * plugin logic itself.
+ * check, response headers); uri-blocker with five patterns and header-blocker with three rules on a request
+ * they let through (every rule evaluated), and a request-transform regex rewrite (ADR 0027). The exchange
+ * is a minimal stand-in whose request is a JDK dynamic proxy: each request accessor costs a reflective
+ * dispatch, so these numbers are an upper bound for the plugin logic itself.
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
@@ -60,6 +61,12 @@ public class TrafficBenchmark {
     private RequestPlugin rateLimit;
     private RequestPlugin cache;
     private MultiMap corsHeaders;
+    private BenchExchange ubEx;
+    private BenchExchange hbEx;
+    private BenchExchange rxEx;
+    private RequestPlugin uriBlocker;
+    private RequestPlugin headerBlocker;
+    private RequestPlugin regexRewrite;
 
     @Setup(Level.Trial)
     public void setUp() throws Exception {
@@ -76,7 +83,17 @@ public class TrafficBenchmark {
                 + "\"plugins\":[{\"name\":\"rate-limit\",\"config\":"
                 + "{\"limit\":100000000,\"windowSeconds\":1,\"headers\":true}}]},"
                 + "{\"id\":\"c\",\"path\":\"/c\",\"serviceId\":\"s\",\"plugins\":[{\"name\":\"cache\",\"config\":"
-                + "{\"vary\":[\"accept\"]}}]}]}";
+                + "{\"vary\":[\"accept\"]}}]},"
+                + "{\"id\":\"ub\",\"path\":\"/ub\",\"serviceId\":\"s\",\"plugins\":[{\"name\":\"uri-blocker\","
+                + "\"config\":{\"block\":[\"^/ub/admin(/|$)\",\"\\\\.php$\",\"/\\\\.git(/|$)\",\"^/ub/internal/\","
+                + "\"/wp-(admin|login)\"],\"caseInsensitive\":true}}]},"
+                + "{\"id\":\"hb\",\"path\":\"/hb\",\"serviceId\":\"s\",\"plugins\":[{\"name\":\"header-blocker\","
+                + "\"config\":{\"rules\":[{\"header\":\"user-agent\",\"regex\":\"sqlmap|nikto|masscan\","
+                + "\"caseInsensitive\":true},{\"header\":\"x-debug\",\"values\":[\"1\",\"true\"]},"
+                + "{\"header\":\"x-env\",\"prefix\":\"staging-\"}]}}]},"
+                + "{\"id\":\"rx\",\"path\":\"/rx\",\"serviceId\":\"s\",\"plugins\":[{\"name\":\"request-transform\","
+                + "\"config\":{\"path\":{\"regex\":{\"pattern\":\"^/rx/v1/([a-z]+)/([0-9]+)$\","
+                + "\"replacement\":\"/svc/$1/items/$2\"}}}}]}]}";
         Snapshot snap = new SnapshotCompiler(BuiltinPlugins.registry(), new PluginServices(Map.of(
                 RateLimitStore.class, new RateLimitStore(10_000, null),
                 ResponseCache.class, new ResponseCache(16L << 20, null))), Clock.systemUTC())
@@ -92,6 +109,19 @@ public class TrafficBenchmark {
         rateLimit = rlEx.route().requestChain()[0];
         cache = cacheEx.route().requestChain()[0];
         corsHeaders = MultiMap.caseInsensitiveMultiMap();
+        ubEx = new BenchExchange(snap, route(snap, "/ub/api/orders/42"), "10.1.2.3", "/ub/api/orders/42", null,
+                Map.of());
+        hbEx = new BenchExchange(snap, route(snap, "/hb/x"), "10.1.2.3", "/hb/x", null,
+                Map.of("user-agent", "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0", "x-env", "prod-eu"));
+        rxEx = new BenchExchange(snap, route(snap, "/rx/v1/books/42"), "10.1.2.3", "/rx/v1/books/42", null,
+                Map.of());
+        uriBlocker = ubEx.route().requestChain()[0];
+        headerBlocker = hbEx.route().requestChain()[0];
+        regexRewrite = rxEx.route().requestChain()[0];
+        if (uriBlocker.onRequest(ubEx) != Outcome.CONTINUE || headerBlocker.onRequest(hbEx) != Outcome.CONTINUE
+                || regexRewrite.onRequest(rxEx) != Outcome.CONTINUE || !"/svc/books/items/42".equals(rxEx.rewritten)) {
+            throw new IllegalStateException("pattern plugins did not behave as configured");
+        }
         // Warm the cache: the first request leads, its tap stores the response; later ones hit.
         if (cache.onRequest(cacheEx) != Outcome.CONTINUE || cacheEx.tap == null) {
             throw new IllegalStateException("cache did not lead the first request");
@@ -140,6 +170,22 @@ public class TrafficBenchmark {
         return cache.onRequest(cacheEx);
     }
 
+    @Benchmark
+    public Outcome uriBlockerPass() {
+        return uriBlocker.onRequest(ubEx);
+    }
+
+    @Benchmark
+    public Outcome headerBlockerPass() {
+        return headerBlocker.onRequest(hbEx);
+    }
+
+    @Benchmark
+    public String requestTransformRegex() {
+        regexRewrite.onRequest(rxEx);
+        return rxEx.rewritten;
+    }
+
     /** Just enough of an exchange for the plugins under test. Single-threaded (one JMH thread). */
     static final class BenchExchange implements Exchange {
         private final Snapshot snapshot;
@@ -150,6 +196,7 @@ public class TrafficBenchmark {
         ResponseTap tap;
         MultiMap extra;
         int served;
+        String rewritten;
 
         BenchExchange(Snapshot snapshot, CompiledRoute route, String ip, String path, String query,
                 Map<String, String> headers) {
@@ -196,7 +243,7 @@ public class TrafficBenchmark {
 
         @Override
         public void upstreamUri(String uri) {
-            // Not exercised by the benchmarked plugins.
+            rewritten = uri;
         }
 
         @Override

@@ -34,8 +34,8 @@ function Harness({ schema, errors }: { schema: Schema; errors?: Map<string, stri
 
 describe('plugin schemas', () => {
   it('every built-in plugin schema renders as a form (root is an object)', () => {
-    expect(Object.keys(schemas).sort()).toEqual(['authz', 'cache', 'cors', 'headers', 'ip-restriction', 'jwt',
-      'key-auth', 'rate-limit', 'request-size-limit', 'request-transform']);
+    expect(Object.keys(schemas).sort()).toEqual(['authz', 'cache', 'cors', 'header-blocker', 'headers',
+      'ip-restriction', 'jwt', 'key-auth', 'rate-limit', 'request-size-limit', 'request-transform', 'uri-blocker']);
     for (const [name, s] of Object.entries(schemas)) {
       expect(shape(s, s).kind, name).toBe('object');
       render(<SchemaForm schema={s} value={undefined} errors={new Map()} onChange={() => undefined} />);
@@ -51,6 +51,23 @@ describe('plugin schemas', () => {
     expect(validate(s, {}).get('limit')).toEqual(['required']);
     expect(toPath('#/global/failMode')).toBe('global.failMode');
     expect(toPath('#/key/0')).toBe('key[0]');
+  });
+
+  it('validates the blocker and regex-rewrite schemas like the gateway', () => {
+    const hb = schemas['header-blocker'];
+    const ub = schemas['uri-blocker'];
+    const tx = schemas['request-transform'];
+    if (!hb || !ub || !tx) {
+      throw new Error('schema missing');
+    }
+    expect(validate(hb, { rules: [{ header: 'x-debug', values: ['1'] }, { header: 'x-v', missing: true }] }).size)
+      .toBe(0);
+    expect(validate(hb, { rules: [{ header: 'x-debug' }] }).size).toBeGreaterThan(0);
+    expect(validate(hb, { rules: [{ header: 'x-debug', values: ['1'], prefix: 'a' }] }).size).toBeGreaterThan(0);
+    expect(validate(ub, { block: ['^/admin'] }).size).toBe(0);
+    expect(validate(ub, { block: [] }).size).toBeGreaterThan(0);
+    expect(validate(tx, { path: { regex: { pattern: '^/v1/(.*)$', replacement: '/v2/$1' } } }).size).toBe(0);
+    expect(validate(tx, { path: { regex: { pattern: '^/v1' }, stripPrefix: '/a' } }).size).toBeGreaterThan(0);
   });
 
   it('builds a config from typed fields, omitting what is left at defaults', async () => {

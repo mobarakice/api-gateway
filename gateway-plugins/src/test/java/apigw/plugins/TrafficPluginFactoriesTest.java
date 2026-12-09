@@ -76,7 +76,7 @@ class TrafficPluginFactoriesTest {
                 .anyMatch(e -> e.contains("unclosed"));
         assertThat(errors(new RequestTransformPluginFactory(),
                 "{\"path\":{\"template\":\"/a\",\"stripPrefix\":\"/b\"}}"))
-                .anyMatch(e -> e.contains("either template"));
+                .anyMatch(e -> e.contains("use one of template"));
         assertThat(errors(new RequestTransformPluginFactory(), "{\"path\":{\"addPrefix\":\"/a/../etc\"}}")).hasSize(1);
         assertThat(errors(new RequestTransformPluginFactory(), "{\"headers\":{\"rename\":{\"x-a\":\"x-tenant-id\"}}}"))
                 .hasSize(1);

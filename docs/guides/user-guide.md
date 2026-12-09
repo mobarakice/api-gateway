@@ -317,13 +317,25 @@ api -X PUT "$API/global-plugins/cors?changeset=$CS" -d '{"spec":{"enabled":true,
 | `jwt`                | Validate bearer JWTs (OIDC discovery, JWKS, inline keys). Sets the principal |
 | `key-auth`           | API keys issued to consumers (`<keyId>.<secret>`). Sets the principal        |
 | `authz`              | RBAC/ABAC allow/deny policies, evaluated after authentication                |
+| `uri-blocker`        | Refuse requests whose path matches a pattern (before authentication)         |
+| `header-blocker`     | Refuse requests by header value, prefix, pattern or a missing header         |
 | `ip-restriction`     | Allow/deny CIDRs based on the real client IP                                 |
 | `request-size-limit` | Cap request body size per route                                              |
 | `cors`               | CORS preflight and response headers                                          |
 | `headers`            | Add, set or remove request and response headers                              |
-| `request-transform`  | Rewrite the path, query or headers before proxying                           |
+| `request-transform`  | Rewrite the path (prefix, template or regex), query or headers               |
 | `rate-limit`         | Token bucket, fixed window or sliding window. Local, or global via Redis     |
 | `cache`              | HTTP response cache: L1 in memory, L2 in Redis (optional)                    |
+
+Examples: block admin paths and scanners on a route, and rewrite `/v1/users/42` to `/users/42` upstream:
+
+```json
+"plugins": [
+  {"name": "uri-blocker", "config": {"block": ["^/admin(/|$)", "\\.php$"], "caseInsensitive": true}},
+  {"name": "header-blocker", "config": {"rules": [{"header": "user-agent", "regex": "sqlmap|nikto", "caseInsensitive": true}]}},
+  {"name": "request-transform", "config": {"path": {"regex": {"pattern": "^/v1/users/([0-9]+)$", "replacement": "/users/$1"}}}}
+]
+```
 
 For every option, see the [plugin pages](../plugins/README.md).
 

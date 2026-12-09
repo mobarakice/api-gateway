@@ -6,6 +6,8 @@ Within a phase, a higher priority runs first.
 | Plugin | Purpose | Phases | Priority | Authenticates |
 |---|---|---|---|---|
 | [`cors`](cors.md) | CORS preflight and response headers | ACCESS, HEADER_FILTER | 4000 | no |
+| [`uri-blocker`](uri-blocker.md) | Refuse requests by path pattern (RE2) | ACCESS | 3100 | no |
+| [`header-blocker`](header-blocker.md) | Refuse requests by header value or absence | ACCESS | 3050 | no |
 | [`ip-restriction`](ip-restriction.md) | Allow or deny client IPs | ACCESS | 3000 | no |
 | [`request-size-limit`](request-size-limit.md) | Per-route body cap | ACCESS | 2900 | no |
 | [`jwt`](jwt.md) | Bearer JWT / OIDC authentication | ACCESS | 2100 | yes |
@@ -13,7 +15,7 @@ Within a phase, a higher priority runs first.
 | [`authz`](authz.md) | RBAC / ABAC policies | ACCESS | 1000 | no |
 | [`rate-limit`](rate-limit.md) | Local or Redis-backed limits | ACCESS | 900 | no |
 | [`cache`](cache.md) | Response cache (L1 memory, L2 Redis) | BEFORE_PROXY, LOG | 500 | no |
-| [`request-transform`](request-transform.md) | Rewrite path, query, header names | BEFORE_PROXY | 100 | no |
+| [`request-transform`](request-transform.md) | Rewrite path (prefix, template, regex), query, header names | BEFORE_PROXY | 100 | no |
 | [`headers`](headers.md) | Add, set, remove headers | BEFORE_PROXY, HEADER_FILTER | 0 | no |
 
 ## Attaching a plugin

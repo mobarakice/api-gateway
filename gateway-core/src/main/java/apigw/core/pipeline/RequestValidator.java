@@ -83,7 +83,7 @@ public final class RequestValidator {
      * Origin-form path: starts with '/', printable ASCII only, no empty segment except a trailing
      * one, no dot segments, no backslash, and no percent-encoded '/', '\', '.' or control bytes.
      */
-    static boolean validPath(String p) {
+    public static boolean validPath(String p) {
         int len = p.length();
         if (len == 0 || p.charAt(0) != '/') {
             return false;

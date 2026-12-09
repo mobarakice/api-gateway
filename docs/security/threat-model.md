@@ -1,7 +1,7 @@
 # Threat model
 
 Scope: the gateway (data plane), the control plane (Admin API) and the admin console. Each row names
-the test that covers it. Design: ADR 0015, 0016 (gateway), 0020, 0021 (control plane), 0022 (console).
+the test that covers it. Design: ADR 0015, 0016, 0027 (gateway), 0020, 0021 (control plane), 0022 (console).
 
 ## Gateway
 
@@ -24,6 +24,9 @@ the test that covers it. Design: ADR 0015, 0016 (gateway), 0020, 0021 (control p
 | SSRF to metadata or internal ranges, incl. IPv4-mapped/NAT64 forms                              | `AddressPolicy` deny list unless `upstreamAllowCidrs`; literals rejected at validation                                                                     | `SecurityConfigTest`, `SsrfTest`, `SecurityIT`              |
 | DNS rebinding                                                                                   | Name resolved off-loop; all answers must pass; connection pinned to the checked IP; Host/SNI unchanged                                                     | `SsrfTest`                                                  |
 | Secrets in logs or responses                                                                    | No token, key, secret or body is logged; rejections at debug without values; generic problem bodies                                                        | `SecurityIT` (scans process output), `SecurityPipelineTest` |
+| ReDoS through configured patterns (`uri-blocker`, `header-blocker`, regex rewrite)              | RE2J (linear time); patterns compiled at snapshot compile time with length and program-size caps; backreferences/lookaround refused (ADR 0027)               | `BlockerPluginFactoriesTest`                                |
+| Path-block bypass by encoding (`/%61dmin`) or case                                              | Encoded unreserved characters decoded before matching; encoded `/ \ .` and dot segments already rejected (ADR 0013); optional case-insensitive match         | `TrafficPipelineTest`, `TrafficIT`                          |
+| Regex rewrite producing an ambiguous upstream path (`//`, dot segments)                         | Rewritten path re-checked against the ADR 0013 path policy; 400 instead of forwarding                                                                       | `TrafficPipelineTest`                                       |
 | Gateway writes to config in etcd                                                                | Read-only role on config prefixes, writable `nodes/` only                                                                                                  | `EtcdClientIT`, `EtcdCheckIT`                               |
 
 ## Control plane and console

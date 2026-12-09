@@ -153,6 +153,21 @@ class TrafficPipelineTest {
                         + "{\"x-old\":\"x-new\"}}}}"),
                 route("strip", "/api", "prefix", "{\"name\":\"request-transform\",\"config\":{\"path\":"
                         + "{\"stripPrefix\":\"/api\",\"addPrefix\":\"/internal\"}}}"),
+                route("ub", "/ub", "prefix", "{\"name\":\"uri-blocker\",\"config\":{\"block\":"
+                        + "[\"^/ub/admin(/|$)\",\"\\\\.php$\"],\"allow\":[\"^/ub/admin/health$\"],"
+                        + "\"caseInsensitive\":true}},{\"name\":\"key-auth\",\"config\":{}}"),
+                route("ubq", "/ubq", "prefix", "{\"name\":\"uri-blocker\",\"config\":{\"block\":"
+                        + "[\"[?&]debug=\"],\"matchQuery\":true,\"status\":404}}"),
+                route("hb", "/hb", "prefix", "{\"name\":\"header-blocker\",\"config\":{\"rules\":["
+                        + "{\"header\":\"user-agent\",\"regex\":\"sqlmap|nikto\",\"caseInsensitive\":true},"
+                        + "{\"header\":\"x-debug\",\"values\":[\"1\",\"true\"]},"
+                        + "{\"header\":\"x-env\",\"prefix\":\"staging-\"},"
+                        + "{\"header\":\"x-api-version\",\"missing\":true}]}}"),
+                route("rx", "/rx", "prefix", "{\"name\":\"request-transform\",\"config\":{\"path\":"
+                        + "{\"regex\":{\"pattern\":\"^/rx/v1/(?P<kind>[a-z]+)/(.*)$\","
+                        + "\"replacement\":\"/svc/${kind}/items/$2\"}},\"query\":{\"add\":{\"via\":\"rx\"}}}}"),
+                route("rx2", "/rx2", "prefix", "{\"name\":\"request-transform\",\"config\":{\"path\":"
+                        + "{\"regex\":{\"pattern\":\"^/rx2/(.*)$\",\"replacement\":\"/k/$1/end\"}}}}"),
                 route("rl", "/rl", "prefix", "{\"name\":\"rate-limit\",\"config\":{\"algorithm\":\"fixed-window\","
                         + "\"limit\":3,\"windowSeconds\":60,\"key\":[\"header:x-client\"]}}"),
                 route("rl-tb", "/tb", "prefix", "{\"name\":\"rate-limit\",\"config\":{\"limit\":2,\"burst\":2,"
@@ -265,6 +280,55 @@ class TrafficPipelineTest {
         assertThat(new JsonObject(get("/api/orders/7?x=1").body()).getString("uri"))
                 .isEqualTo("/internal/orders/7?x=1");
         assertThat(new JsonObject(get("/api").body()).getString("uri")).isEqualTo("/internal");
+    }
+
+    @Test
+    void uriBlockerRunsBeforeAuthenticationAndResistsEncodingTricks() throws Exception {
+        String key = "key_00001." + SECRET;
+        // Blocked paths are refused before key-auth: 403, not 401, and never reach the upstream.
+        assertThat(get("/ub/admin").statusCode()).isEqualTo(403);
+        assertThat(get("/ub/admin/users", "x-api-key", key).statusCode()).isEqualTo(403);
+        assertThat(get("/ub/ADMIN/users", "x-api-key", key).statusCode()).isEqualTo(403);
+        assertThat(get("/ub/%61dmin/users", "x-api-key", key).statusCode()).isEqualTo(403);
+        assertThat(get("/ub/x/index.PHP?a=1", "x-api-key", key).statusCode()).isEqualTo(403);
+        assertThat(hits("/ub/admin/users")).isZero();
+        // The allow exception and unrelated paths continue to authentication.
+        assertThat(get("/ub/admin/health").statusCode()).isEqualTo(401);
+        assertThat(get("/ub/admin/health", "x-api-key", key).statusCode()).isEqualTo(200);
+        assertThat(get("/ub/administrator", "x-api-key", key).statusCode()).isEqualTo(200);
+        // matchQuery: the query string is part of the subject; custom status.
+        assertThat(get("/ubq/a?x=1&debug=1").statusCode()).isEqualTo(404);
+        assertThat(get("/ubq/a?x=1&nodebug=1").statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void headerBlockerRefusesByValuePrefixRegexAndAbsence() throws Exception {
+        String v = "x-api-version";
+        assertThat(get("/hb/a", v, "2").statusCode()).isEqualTo(200);
+        assertThat(get("/hb/a").statusCode()).isEqualTo(403);
+        assertThat(get("/hb/a", v, "2", "user-agent", "Mozilla/5.0 SQLMap/1.8").statusCode()).isEqualTo(403);
+        assertThat(get("/hb/a", v, "2", "x-debug", "true").statusCode()).isEqualTo(403);
+        assertThat(get("/hb/a", v, "2", "x-debug", "TRUE").statusCode()).isEqualTo(200);
+        // Any value of a repeated header counts.
+        assertThat(get("/hb/a", v, "2", "x-debug", "0", "x-debug", "1").statusCode()).isEqualTo(403);
+        assertThat(get("/hb/a", v, "2", "x-env", "staging-eu").statusCode()).isEqualTo(403);
+        assertThat(get("/hb/a", v, "2", "x-env", "prod-staging-eu").statusCode()).isEqualTo(200);
+        HttpResponse<String> denied = get("/hb/b", v, "2", "x-debug", "1");
+        assertThat(denied.body()).doesNotContain("x-debug").contains(denied.headers().firstValue("x-request-id")
+                .orElseThrow());
+        assertThat(hits("/hb/b")).isZero();
+    }
+
+    @Test
+    void requestTransformRegexRewritesAndGuardsThePathPolicy() throws Exception {
+        JsonObject r = new JsonObject(get("/rx/v1/books/42/x?y=1").body());
+        assertThat(r.getString("uri")).isEqualTo("/svc/books/items/42/x?y=1&via=rx");
+        // No match: the path is forwarded unchanged (query edits still apply).
+        assertThat(new JsonObject(get("/rx/v2/books").body()).getString("uri")).isEqualTo("/rx/v2/books?via=rx");
+        assertThat(new JsonObject(get("/rx2/a/b").body()).getString("path")).isEqualTo("/k/a/b/end");
+        // An empty capture would produce "//": refused instead of forwarded.
+        assertThat(get("/rx2/").statusCode()).isEqualTo(400);
+        assertThat(hits("/k//end")).isZero();
     }
 
     @Test
