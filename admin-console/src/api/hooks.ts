@@ -3,7 +3,7 @@ import { createContext, useContext, useMemo } from 'react';
 import type { AdminClient } from './client';
 import type {
   AuditEvent, ChangeSet, ChangeSetSummary, DiffEntry, Gateways, HistoryEntry, HistorySummary, IssuedKey, JsonObject,
-  Me, Page, PluginInfo, Published, Staged, StoredObject, Validation,
+  Me, Page, PluginInfo, Published, Staged, StoredObject, Summary, Validation,
 } from './types';
 
 export const ClientContext = createContext<AdminClient | null>(null);
@@ -30,6 +30,7 @@ export const keys = {
   history: ['history'] as const,
   entry: (seq: number) => ['history', seq] as const,
   gateways: ['gateways'] as const,
+  summary: ['summary'] as const,
   audit: (before?: string) => ['audit', before ?? ''] as const,
 };
 
@@ -163,6 +164,13 @@ export function useGateways() {
     queryFn: async ({ signal }) => (await c.get<Gateways>('gateways', undefined, signal)).data });
 }
 
+/** Live object counts (dashboard); refreshed with the gateway heartbeats. */
+export function useSummary() {
+  const c = useClient();
+  return useQuery({ queryKey: keys.summary, refetchInterval: 15_000,
+    queryFn: async ({ signal }) => (await c.get<Summary>('summary', undefined, signal)).data });
+}
+
 export function useAudit(before?: string) {
   const c = useClient();
   return useQuery({ queryKey: keys.audit(before), placeholderData: keepPreviousData,
@@ -262,7 +270,7 @@ export function useValidate(changeSet: string) {
 function usePublished() {
   const qc = useQueryClient();
   return () => {
-    for (const k of [keys.objects, keys.changeSets, keys.history, keys.gateways]) {
+    for (const k of [keys.objects, keys.changeSets, keys.history, keys.gateways, keys.summary]) {
       void qc.invalidateQueries({ queryKey: k });
     }
   };

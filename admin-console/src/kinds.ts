@@ -26,6 +26,10 @@ export interface KindDef {
   idIsPlugin?: boolean;
   /** New objects are created from a pasted JWT: id = sha256(token), spec from its claims (revoked tokens). */
   idFromJwt?: boolean;
+  /** Routes: can be published and unpublished (`spec.enabled`, ADR 0029). */
+  publishable?: boolean;
+  /** Section of the side navigation. */
+  group: 'Traffic' | 'Access' | 'Plugins' | 'Platform';
   /** Object JSON Schema served by `GET /admin/v1/schemas/{schema}` (config-model `schemas/objects/`). */
   schema: string;
   /** Custom controls by spec path; every other field is rendered from the schema. */
@@ -51,6 +55,7 @@ function pluginNames(v: Json | undefined): string {
 
 export const KINDS: KindDef[] = [
   {
+    group: 'Traffic', publishable: true,
     slug: 'routes', collection: 'routes', label: 'Routes', singular: 'route', writeRole: 'editor', tenant: true,
     intro: 'Match requests by host, method and path, and send them to a service.',
     schema: 'route',
@@ -63,6 +68,7 @@ export const KINDS: KindDef[] = [
     ],
   },
   {
+    group: 'Traffic',
     slug: 'services', collection: 'services', label: 'Services', singular: 'service', writeRole: 'editor', tenant: true,
     intro: 'A service points at an upstream and carries shared timeouts, retries and plugins.',
     schema: 'service',
@@ -73,6 +79,7 @@ export const KINDS: KindDef[] = [
     ],
   },
   {
+    group: 'Traffic',
     slug: 'upstreams', collection: 'upstreams', label: 'Upstreams', singular: 'upstream', writeRole: 'editor',
     tenant: true, intro: 'Target hosts, load balancing, health checks and circuit breaking.',
     schema: 'upstream',
@@ -84,6 +91,7 @@ export const KINDS: KindDef[] = [
     ],
   },
   {
+    group: 'Access',
     slug: 'consumers', collection: 'consumers', label: 'Consumers', singular: 'consumer', writeRole: 'editor',
     tenant: true, intro: 'API clients: identity, roles and attributes for authorization, and their credentials.',
     schema: 'consumer',
@@ -94,6 +102,7 @@ export const KINDS: KindDef[] = [
     ],
   },
   {
+    group: 'Plugins',
     slug: 'plugin-configs', collection: 'plugin-configs', label: 'Plugin configs', singular: 'plugin config',
     writeRole: 'editor', tenant: true, intro: 'Shared plugin configurations, referenced from routes by configRef.',
     schema: 'plugin-config',
@@ -101,6 +110,7 @@ export const KINDS: KindDef[] = [
     columns: [{ label: 'Plugin', value: (o) => s(o.spec.plugin) }],
   },
   {
+    group: 'Plugins',
     slug: 'global-plugins', collection: 'global-plugins', label: 'Global plugins', singular: 'global plugin',
     writeRole: 'editor', tenant: false, idIsPlugin: true, intro: 'Plugins that run on every route.',
     schema: 'global-plugin',
@@ -108,6 +118,7 @@ export const KINDS: KindDef[] = [
     columns: [{ label: 'Enabled', value: (o) => (o.spec.enabled === false ? 'no' : 'yes') }],
   },
   {
+    group: 'Access',
     slug: 'authz-policies', collection: 'policies/authz', label: 'Authorization policies', singular: 'policy',
     writeRole: 'editor', tenant: true, intro: 'Allow/deny rules evaluated by the authz plugin (ADR 0016).',
     schema: 'authz-policy',
@@ -118,6 +129,7 @@ export const KINDS: KindDef[] = [
     ],
   },
   {
+    group: 'Access',
     slug: 'revoked-tokens', collection: 'policies/revoked-tokens', label: 'Revoked tokens', singular: 'revoked token',
     writeRole: 'editor', tenant: false, idFromJwt: true,
     intro: 'JWTs that gateways reject until they expire. Paste a token; the console derives its ID, issuer and '
@@ -127,6 +139,7 @@ export const KINDS: KindDef[] = [
     columns: [{ label: 'jti', value: (o) => s(o.spec.jti) }, { label: 'Expires', value: (o) => s(o.spec.expiresAt) }],
   },
   {
+    group: 'Platform',
     slug: 'cache-purges', collection: 'policies/cache-purge', label: 'Cache purges', singular: 'cache purge',
     writeRole: 'editor', tenant: false, intro: 'Invalidate cached responses by route or tag (ADR 0019).',
     schema: 'cache-purge',
@@ -135,6 +148,7 @@ export const KINDS: KindDef[] = [
       { label: 'Issued', value: (o) => s(o.spec.issuedAt) }],
   },
   {
+    group: 'Platform',
     slug: 'certificates', collection: 'certificates', label: 'Certificates', singular: 'certificate',
     writeRole: 'admin', tenant: false,
     intro: 'References to key material held outside etcd. Private keys are never stored or accepted here.',

@@ -10,6 +10,7 @@ import java.util.Set;
  * that snapshot until it completes, so swaps are invisible to in-flight requests.
  *
  * @param generation strictly increasing per process (compile order); lets per-loop state tell newer from older
+ * @param routeCount routes in the router; unpublished ({@code enabled: false}) routes are not counted
  * @param security   consumers, API keys and revocations for authentication plugins
  * @param resources  long-lived objects plugin instances depend on (see {@code PluginContext#use})
  * @param cachePurges route and tag invalidations for the response cache

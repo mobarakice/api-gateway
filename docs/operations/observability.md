@@ -91,7 +91,7 @@ status class
 | `gw_config_snapshots_applied_total`, `gw_config_rejected_total` | counter            | –       | Snapshots swapped in, and snapshots rejected by validation                                                                                                            |
 | `gw_config_resyncs_total`, `gw_config_watch_restarts_total`     | counter            | –       | Full resyncs (compaction, errors) and watch reconnects                                                                                                                |
 | `gw_etcd_request_seconds`, `gw_etcd_request_errors_total`       | histogram, counter | `op`    | etcd unary request latency and errors: `op` = `range`, `txn`, `put`, `grant`, `keepalive`, `revoke` (the watch stream is covered by `gw_config_watch_restarts_total`) |
-| `gw_snapshot_routes`, `gw_snapshot_revision`                    | gauge              | –       | Size and revision of the live snapshot                                                                                                                                |
+| `gw_snapshot_routes`, `gw_snapshot_revision`                    | gauge              | –       | Published routes (unpublished not counted) and revision of the live snapshot                                                                                          |
 
 ### Runtime (both processes)
 

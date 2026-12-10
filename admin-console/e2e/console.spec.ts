@@ -78,7 +78,7 @@ test('admin allows the stack network for upstreams (settings)', async ({ browser
 test('editor stages an upstream, service, consumer with an API key, and a route with schema-driven plugins', async ({ browser }) => {
   const { page } = await session(browser, 'editor');
   await expect(page.locator('.who .badge')).toHaveText('editor');
-  await expectAccessible(page, 'gateways');
+  await expectAccessible(page, 'dashboard (landing page)');
   changeSetId = await newChangeSet(page, `e2e ${run}: echo route`);
 
   await stageNew(page, 'upstreams', ids.upstream, async () => {
@@ -163,11 +163,13 @@ test('a server field error from staging is shown on the field', async ({ browser
   await page.getByRole('button', { name: 'JSON' }).click();
   const editor = page.getByRole('textbox', { name: 'Route JSON' });
   await expect(editor).toContainText(`"serviceId": "${ids.service}"`);
-  await editor.fill(`{"path": "/bad", "serviceId": "${ids.service}", "bogus": true}`);
+  // The JSON view holds the whole object: name and spec (and tenant).
+  await expect(editor).toContainText(`"id": "bad-${run}"`);
+  await editor.fill(`{"id": "bad-${run}", "spec": {"path": "/bad", "serviceId": "${ids.service}", "bogus": true}}`);
   await page.getByRole('button', { name: 'Stage route' }).click();
   // The control plane names the field; the console shows it on the editor and on the text.
   await expect(editor).toHaveAttribute('aria-invalid', 'true');
-  await expect(editor).toHaveAccessibleDescription(/bogus: unknown field/);
+  await expect(editor).toHaveAccessibleDescription(/spec\.bogus: unknown field/);
   await expect(page.locator('.cm-lintRange-error', { hasText: '"bogus"' })).toBeVisible();
   await expect(page.getByRole('alert').filter({ hasText: 'to fix' })).toBeVisible();
   await expectAccessible(page, 'route editor with errors');
@@ -188,6 +190,15 @@ test('the JSON view suggests every field with its default, and values', async ({
   await editor.press('End');
   await editor.press('Control+Space');
   const list = page.getByRole('listbox');
+  // At the top level: the object's name, tenant and spec.
+  await expect(list.getByRole('option', { name: /^spec.*required/ })).toBeVisible();
+  await expect(list.getByRole('option', { name: /^tenantId/ })).toBeVisible();
+  await editor.press('Escape');
+  await editor.fill('{\n  "spec": {\n    \n  }\n}');
+  await editor.press('ArrowUp');
+  await editor.press('ArrowUp');
+  await editor.press('End');
+  await editor.press('Control+Space');
   await expect(list.getByRole('option', { name: /^path.*required/ })).toBeVisible();
   await expect(list.getByRole('option', { name: /^match.*default: "prefix"/ })).toBeVisible();
   await expectAccessible(page, 'JSON editor with suggestions');
@@ -200,9 +211,9 @@ test('the JSON view suggests every field with its default, and values', async ({
   await expect(list.getByRole('option', { name: /^connectMs.*default: 2000/ })).toBeVisible();
   await editor.press('Escape');
   // A wrong value is marked on the text before anything is sent.
-  await editor.fill('{"path": "/x", "serviceId": "s", "match": "fuzzy"}');
+  await editor.fill('{"spec": {"path": "/x", "serviceId": "s", "match": "fuzzy"}}');
   await expect(page.locator('.cm-lintRange-error', { hasText: '"match"' })).toBeVisible();
-  await expect(editor).toHaveAccessibleDescription(/match: /);
+  await expect(editor).toHaveAccessibleDescription(/spec\.match: /);
   // Tab leaves the editor (no keyboard trap).
   await editor.press('Tab');
   await expect(editor).not.toBeFocused();
@@ -228,7 +239,72 @@ test('publisher reviews the diff, confirms, and every gateway serves the change 
   console.log(`E2E-PROPAGATION publish-click-to-all-gateways-ms=${ms}`);
   expect(ms).toBeLessThanOrEqual(2_000);
   await page.goto('/');
-  await expect(page.getByText(/2 gateways reporting.*all up to date/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/^All gateways on revision \d+$/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('link', { name: /^Routes\s*\d+/ })).toBeVisible();
+  await expectAccessible(page, 'dashboard');
+});
+
+async function publishActive(page: Page, cs: string, changes: number) {
+  await page.goto(`/changesets/${cs}`);
+  await page.getByRole('button', { name: 'Review and publish…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Publish change set' });
+  await dialog.getByLabel(new RegExp(`I have reviewed these ${changes} change`)).check();
+  await dialog.getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByText(/Published as #\d+/)).toBeVisible();
+}
+
+test('a route is unpublished and published again; gateways follow each publish', async ({ browser }) => {
+  const { page } = await session(browser, 'publisher');
+  const dark = `e2e-dark-${run}`;
+  let cs = await newChangeSet(page, `e2e ${run}: second route`);
+  await stageNew(page, 'routes', dark, async () => {
+    await page.getByLabel(/^Path \*/).fill(`/${dark}`);
+    await page.getByLabel(/^Service \*/).fill(ids.service);
+  }, 'route');
+  await publishActive(page, cs, 1);
+  await untilGateways(`/${dark}`, 200);
+
+  // Unpublish from the list: staged like any edit, live only after the change set is published.
+  await page.goto('/objects/routes');
+  cs = await newChangeSet(page, `e2e ${run}: unpublish`);
+  await page.getByRole('button', { name: `Unpublish ${dark}` }).click();
+  await expect(page.getByRole('status')).toContainText(`route ${dark} unpublished`);
+  await expectAccessible(page, 'routes list with publish state');
+  await untilGateways(`/${dark}`, 200);
+  await publishActive(page, cs, 1);
+  // No longer served: 404, or whatever a broader route on the stack answers.
+  await untilGateways(`/${dark}`, (s) => s !== 200);
+  await page.goto('/objects/routes');
+  await page.getByRole('button', { name: /^Unpublished \d+$/ }).click();
+  await expect(page.getByRole('link', { name: dark })).toBeVisible();
+
+  // Publish it again from its own page.
+  await page.goto(`/objects/routes/${dark}`);
+  cs = await newChangeSet(page, `e2e ${run}: publish again`);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText(`Staged: route ${dark} published`)).toBeVisible();
+  await expectAccessible(page, 'route editor after publish');
+  await publishActive(page, cs, 1);
+  await untilGateways(`/${dark}`, 200);
+
+  // Leave only the main run's objects for the rollback test.
+  await page.goto(`/objects/routes/${dark}`);
+  cs = await newChangeSet(page, `e2e ${run}: remove second route`);
+  await page.getByRole('button', { name: 'Stage deletion' }).click();
+  await page.getByRole('dialog', { name: `Delete route ${dark}?` }).getByRole('button', { name: 'Stage deletion' }).click();
+  await publishActive(page, cs, 1);
+  await untilGateways(`/${dark}`, (s) => s !== 200);
+});
+
+test('docs explain each object and the tutorial links to the forms', async ({ browser }) => {
+  const { page } = await session(browser, 'viewer');
+  await page.goto('/objects/upstreams');
+  await page.getByRole('link', { name: 'How to configure upstreams' }).click();
+  await expect(page.getByRole('heading', { name: 'Upstreams', level: 2 })).toBeInViewport();
+  await expectAccessible(page, 'docs');
+  await page.getByLabel('Search the docs').fill('origin');
+  await expect(page.getByRole('heading', { name: 'CORS', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Routes', level: 2 })).toHaveCount(0);
 });
 
 test('publisher rolls the change back and the gateways drop the route', async ({ browser }) => {

@@ -17,7 +17,7 @@ final class RuntimeGauges {
             RedisClient redis) {
         m.gauge("gw_ready", "1 when the gateway reports ready (valid snapshot, not draining).",
                 () -> readiness.reason() == null ? 1 : 0);
-        m.gauge("gw_snapshot_routes", "Routes in the served snapshot.", () -> {
+        m.gauge("gw_snapshot_routes", "Published routes in the served snapshot.", () -> {
             Snapshot s = snapshots.current();
             return s == null ? 0 : s.routeCount();
         });

@@ -145,9 +145,10 @@ api $API/changesets/$CS/diff
 api -X POST $API/changesets/$CS/publish        # {"revision": ..., "seq": ...}
 ```
 
-Every gateway applies the change within about a second. **Gateways** (the console home page, or
-`GET /admin/v1/gateways`) shows each gateway's applied revision and state. If a gateway is behind or has a
-`configError`, it shows up there.
+Every gateway applies the change within about a second. The **Dashboard** (the console home page; or
+`GET /admin/v1/gateways` and `GET /admin/v1/summary`) shows each gateway's applied revision and state, and how many
+routes, services, upstreams and other objects are live. If a gateway is behind or has a `configError`, it shows
+up there.
 
 ## 4. Walkthrough: your first API
 
@@ -222,7 +223,7 @@ api -X PUT "$API/services/users?changeset=$CS" -d '{"spec":{
 
 **Console:** go to **Routes** → **New route** and set:
 
-- ID: `users`
+- **Name**: `users`
 - **Path**: `/users`
 - **Path match**: `prefix`
 - **Service**: `users`
@@ -248,12 +249,29 @@ api -X PUT "$API/routes/users?changeset=$CS" -d '{"spec":{
 - Leaving `hosts` empty matches any host. `*.example.com` is allowed.
 - Among equal matches, the higher `priority` wins.
 - `preserveHost: true` forwards the client's `Host` header instead of the upstream's.
+- **Published** (`enabled`, default on): turn it off to keep the route without serving it
+  ([below](#unpublish-a-route)).
 
 Validate and publish (§3.3–3.4), then test:
 
 ```bash
 curl -i http://localhost:8080/users/42       # 200 from echo
 curl -i http://localhost:8080/nope           # 404, generic problem body with a request ID
+```
+
+#### Unpublish a route
+
+**Console:** on **Routes**, click **Unpublish** in the route's row (or on the route's page), then publish the
+change set. The route keeps its settings and history and is still validated, but gateways stop serving it: its
+requests fall through to another route or get a 404. **Publish** brings it back as it was. The list shows each
+route's state, and what the active change set will change it to; filter it with **All | Published |
+Unpublished**.
+
+**API:** stage the route with `"enabled": false` in its spec (and without it, or `true`, to publish again):
+
+```bash
+api -X PUT "$API/routes/users?changeset=$CS" -H "If-Match: $ETAG" \
+  -d '{"spec":{"path": "/users", "serviceId": "users", "enabled": false}}'
 ```
 
 ### 4.5 Add plugins

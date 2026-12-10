@@ -125,6 +125,18 @@ export interface Gateways {
   revision: number;
   items: GatewayNode[];
 }
+/** `GET /admin/v1/summary`: live object counts for the dashboard. */
+export interface Summary {
+  revision: number;
+  configRevision: number;
+  lastPublish?: { seq: number; changeSetId: string; publishedAt: string };
+  /** Objects per Admin API collection path ("routes", "policies/authz", "credentials", ...). */
+  counts: Record<string, number>;
+  routes: { published: number; unpublished: number };
+  upstreamTargets: number;
+  /** Plugin name -> route, service and consumer plugin entries plus global plugins that use it. */
+  pluginUse: Record<string, number>;
+}
 export interface AuditEvent {
   id: string;
   at: string;

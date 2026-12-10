@@ -12,8 +12,10 @@ export interface SchemaConfig {
   root: Schema | undefined;
   /** Plugin config schemas by plugin name; a `config` next to `name`/`plugin` uses them. */
   plugins: ReadonlyMap<string, Schema>;
-  /** The plugin whose config the root `config` member holds (global plugins: the object's name). */
+  /** The plugin whose config the `config` member at `ownPluginAt` holds (global plugins: the object's name). */
   ownPlugin: string | undefined;
+  /** Path of the object holding that `config` ("" = the root; "spec" when the whole object is edited). */
+  ownPluginAt?: string | undefined;
   /** Suggestions for string values by property name ("serviceId") or array name ("routes[]"). */
   refs: Readonly<Record<string, readonly string[]>>;
 }
@@ -28,7 +30,7 @@ function pluginOf(cfg: SchemaConfig, strings: ReadonlyMap<string, string>, objec
   const at = pathText(objectPath);
   const prefix = at === '' ? '' : `${at}.`;
   return strings.get(`${prefix}name`) ?? strings.get(`${prefix}plugin`)
-    ?? (objectPath.length === 0 ? cfg.ownPlugin : undefined);
+    ?? (at === (cfg.ownPluginAt ?? '') ? cfg.ownPlugin : undefined);
 }
 
 /**
@@ -228,7 +230,7 @@ function pluginConfigs(cfg: SchemaConfig, value: Json, path: Seg[], out: { path:
   const config = value.config;
   if (config !== undefined) {
     const plugin = typeof value.name === 'string' ? value.name : typeof value.plugin === 'string' ? value.plugin
-      : path.length === 0 ? cfg.ownPlugin : undefined;
+      : pathText(path) === (cfg.ownPluginAt ?? '') ? cfg.ownPlugin : undefined;
     if (plugin !== undefined) {
       out.push({ path: [...path, 'config'], plugin, value: config });
     }

@@ -810,6 +810,35 @@ Checks (2026-12-09; this host has no GraalVM toolchain, so Gradle ran in
   12 options).
 - NOT RUN: `nativeIntegrationTest` (no gateway or request-path change).
 
+## Console: route publish state, dashboard, in-console docs (2026-12-10, ADR 0029; Linux x86_64, Oracle GraalVM 25.0.4 in its container image, Docker)
+
+- Route `spec.enabled` (default `true`): decoded, validated and compiled, but an unpublished route has no router entry
+  and no meters; it may duplicate a published route's conditions. `gw_snapshot_routes` counts published routes.
+  Schema, `docs/config/route.md`, metric catalogue updated. Tests: `SnapshotCompilerTest`
+  (not routed, plugins still compiled), `ConfigValidatorTest` (duplicate allowed, references still checked).
+- `GET /admin/v1/summary`: live counts per collection, routes by publish state, upstream targets, plugin use, last
+  publish; numbers only. OpenAPI updated. `AdminApiTest.summaryCountsLiveObjectsAndUnpublishedRoutes`.
+- Console 0.9.0: dashboard home page (fleet, revision, open change sets, plugins in use, counts linking to lists, pods,
+  recent publishes); grouped side menu; routes list with status, All/Published/Unpublished filter and
+  Publish/Unpublish per row (starts from the staged version); editor with status line and Publish/Unpublish, Form | JSON
+  switch first, JSON view = whole object `{id, tenantId?, spec}`; docs page `/docs` (concepts, first-API tutorial,
+  a section per kind, search), linked from every list.
+- Toolchain note: this host has no Oracle GraalVM (only GraalVM CE 25.0.2 and Oracle JDK 25), so Gradle ran inside
+  `container-registry.oracle.com/graalvm/native-image:25.0.4-ol10` (the native Dockerfiles' build image) with the repo
+  mounted. No Node on the host: pnpm ran in `node:22.13.0`.
+- `./gradlew build` green. `./gradlew --max-workers=1 nativeTest` green: 261 tests in 8 modules (parallel native
+  compiles ran out of memory on this 14 GB host).
+- Console: `pnpm lint`, `pnpm typecheck`, `pnpm test` 87/87 (new: list publish/unpublish and filter, staged-version
+  start, editor Publish/Unpublish and switch position, dashboard, docs, whole-object JSON schema/errors/parsing).
+- Bundle: main chunk 437.2 → 468.1 KB (gzip 128.9 → 137.0 KB); CSS 8.5 → 12.7 KB.
+- Images rebuilt (native gateway and control plane, console) and the Compose stack recreated. e2e (Playwright 1.65 in
+  its image, Chromium): OIDC suite 12/12 twice (new: unpublish from the list → gateways stop serving after publish →
+  Publish from the editor → served again, on both gateways; dashboard and docs with axe; whole-object JSON errors and
+  suggestions), zero CSP violations; publish-to-all-gateways 221 ms and 176 ms. Local-auth suite 3/3. e2e caught one
+  axe `target-size` failure on the docs menu links (fixed). The stack was put back on `compose.local-auth.yml`.
+- NOT RUN: `integrationTest` / `nativeIntegrationTest` (Testcontainers needs a host toolchain; the request-path change
+  is covered by unit and native tests).
+
 ## Known blockers
 
 - BLOCKED: reference benchmark host. The spec's reference host (2 vCPU / 4 GB, Linux) and a separate

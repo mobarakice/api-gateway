@@ -211,6 +211,7 @@ public final class AdminApi implements Handler<HttpServerRequest> {
                     : only(m, HttpMethod.GET, n == 3 && "schema".equals(seg[2]), () -> schema(a, seg[1]));
             case "schemas" -> only(m, HttpMethod.GET, n == 2, () -> objectSchema(seg[1]));
             case "gateways" -> only(m, HttpMethod.GET, n == 1, () -> gateways(a));
+            case "summary" -> only(m, HttpMethod.GET, n == 1, this::summary);
             case "audit" -> only(m, HttpMethod.GET, n == 1, () -> auditLog(req, a));
             case "history" -> history(req, seg, a);
             case "changesets" -> changesets(req, seg, a);
@@ -324,6 +325,81 @@ public final class AdminApi implements Handler<HttpServerRequest> {
             ObjectNode n = Json.MAPPER.createObjectNode().put("configRevision", configRevision)
                     .put("revision", all.revision());
             n.set("items", items);
+            return Http.Response.ok(n);
+        });
+    }
+
+    /** Collections the dashboard counts, in the order it shows them. */
+    private static final List<Kind> COUNTED = List.of(Kind.ROUTES, Kind.SERVICES, Kind.UPSTREAMS, Kind.CONSUMERS,
+            Kind.CREDENTIALS, Kind.PLUGIN_CONFIGS, Kind.GLOBAL_PLUGINS, Kind.AUTHZ_POLICIES, Kind.REVOKED_TOKENS,
+            Kind.CACHE_PURGES, Kind.CERTIFICATES);
+
+    /**
+     * Live configuration at a glance (the console's dashboard): objects per collection, published and
+     * unpublished routes, upstream targets and plugin use, all from one consistent read. Counts only:
+     * no values, so credentials and certificates reveal nothing beyond their number.
+     */
+    private Future<Http.Response> summary() {
+        List<String> prefixes = new ArrayList<>();
+        COUNTED.forEach(k -> prefixes.add(prefix + k.keyPrefix()));
+        prefixes.add(prefix + "history/head");
+        return kv.all(prefixes).map(all -> {
+            Map<Kind, Integer> counts = new LinkedHashMap<>();
+            COUNTED.forEach(k -> counts.put(k, 0));
+            int unpublished = 0;
+            int targets = 0;
+            Map<String, Integer> plugins = new java.util.TreeMap<>();
+            for (KeyValue k : all.kvs().values()) {
+                String rel = k.key().substring(prefix.length());
+                Kind kind = Kind.ofKey(rel).orElse(null);
+                if (kind == null || !counts.containsKey(kind)) {
+                    continue;
+                }
+                counts.merge(kind, 1, Integer::sum);
+                if (kind == Kind.CREDENTIALS || kind == Kind.CERTIFICATES) {
+                    continue;
+                }
+                JsonNode spec;
+                try {
+                    spec = Json.parse(k.value()).path("spec");
+                } catch (IllegalArgumentException e) {
+                    continue;
+                }
+                if (kind == Kind.ROUTES && spec.path("enabled").isBoolean() && !spec.path("enabled").asBoolean()) {
+                    unpublished++;
+                }
+                if (kind == Kind.UPSTREAMS) {
+                    targets += spec.path("targets").size();
+                }
+                if (kind == Kind.GLOBAL_PLUGINS) {
+                    plugins.merge(rel.substring(kind.keyPrefix().length()), 1, Integer::sum);
+                }
+                for (JsonNode ref : spec.path("plugins")) {
+                    if (ref.path("name").isTextual()) {
+                        plugins.merge(ref.path("name").asText(), 1, Integer::sum);
+                    }
+                }
+            }
+            ObjectNode n = Json.MAPPER.createObjectNode().put("revision", all.revision());
+            KeyValue head = all.kvs().get(prefix + "history/head");
+            n.put("configRevision", head == null ? 0 : head.modRevision());
+            if (head != null) {
+                try {
+                    JsonNode h = Json.parse(head.value());
+                    n.putObject("lastPublish").put("seq", h.path("seq").asLong())
+                            .put("changeSetId", h.path("changeSetId").asText())
+                            .put("publishedAt", h.path("publishedAt").asText());
+                } catch (IllegalArgumentException e) {
+                    // An unreadable head only costs the dashboard its "last publish" line.
+                }
+            }
+            ObjectNode c = n.putObject("counts");
+            counts.forEach((k, v) -> c.put(k.apiPath(), v));
+            int routes = counts.get(Kind.ROUTES);
+            n.putObject("routes").put("published", routes - unpublished).put("unpublished", unpublished);
+            n.put("upstreamTargets", targets);
+            ObjectNode use = n.putObject("pluginUse");
+            plugins.forEach(use::put);
             return Http.Response.ok(n);
         });
     }

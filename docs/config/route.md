@@ -36,7 +36,18 @@ Chain: **route** → [service](service.md) → [upstream](upstream.md).
 | `retries` | object | inherited | Replaces the service's [retries](service.md#retries) as a whole |
 | `plugins` | object[] | none | [Plugins](../plugins/README.md); override service and global ones by name |
 | `preserveHost` | boolean | `false` | Send the client's `Host` upstream instead of the target's |
+| `enabled` | boolean | `true` | `false` = unpublished: kept and validated, but not served ([below](#unpublished-routes)) |
 | `tenantId` | string | none | Only this tenant's principals; needs an auth plugin |
+
+## Unpublished routes
+
+A route with `"enabled": false` is decoded, validated and compiled like any other (its service, plugins
+and tenant rule must be valid), but it is left out of the router: its requests fall through to the next
+matching route or get a 404. It keeps its history, and setting `enabled` back to `true` publishes it as
+it was. An unpublished route may have exactly the same conditions as a published one, so a replacement
+can be staged dark. The console's **Publish** and **Unpublish** buttons stage this field (ADR 0029);
+like every edit it reaches the gateways only when its change set is published. `gw_snapshot_routes`
+counts published routes only.
 
 ## Path matching
 

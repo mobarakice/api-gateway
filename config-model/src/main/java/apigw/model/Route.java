@@ -17,6 +17,8 @@ import java.util.Map;
  * @param retries      null = the service's (or none)
  * @param tenantId     owning tenant; null = not tenant-scoped. A tenant route only serves principals of
  *                     that tenant and needs an authentication plugin (ADR 0016)
+ * @param enabled      false = unpublished: validated and compiled like any route, but not in the router,
+ *                     so it serves nothing (ADR 0029)
  */
 public record Route(
         String id,
@@ -32,7 +34,8 @@ public record Route(
         List<PluginRef> plugins,
         boolean preserveHost,
         Retries retries,
-        String tenantId) {
+        String tenantId,
+        boolean enabled) {
 
     public Route {
         hosts = List.copyOf(hosts);

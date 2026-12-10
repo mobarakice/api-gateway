@@ -314,6 +314,37 @@ class AdminApiTest {
     }
 
     @Test
+    void summaryCountsLiveObjectsAndUnpublishedRoutes() throws Exception {
+        seed();
+        String cs = newChangeSet("dark route");
+        assertThat(call("PUT", "/admin/v1/routes/dark?changeset=" + cs, as("editor"),
+                "{\"spec\":{\"path\":\"/dark\",\"serviceId\":\"s\",\"enabled\":false,"
+                        + "\"plugins\":[{\"name\":\"cors\",\"config\":{\"allowOrigins\":[\"https://a.test\"]}}]}}")
+                .status()).isEqualTo(200);
+        R before = call("GET", "/admin/v1/summary", as("viewer"), null);
+        assertThat(before.status()).isEqualTo(200);
+        int routes = before.body().path("counts").path("routes").asInt();
+        int dark = before.body().path("routes").path("unpublished").asInt();
+        // Staged edits are not live.
+        assertThat(call("POST", "/admin/v1/changesets/" + cs + "/publish", as("publisher"), null).status())
+                .isEqualTo(200);
+        R s = call("GET", "/admin/v1/summary", as("viewer"), null);
+        JsonNode b = s.body();
+        assertThat(b.path("counts").path("routes").asInt()).isEqualTo(routes + 1);
+        assertThat(b.path("routes").path("unpublished").asInt()).isEqualTo(dark + 1);
+        assertThat(b.path("routes").path("published").asInt() + b.path("routes").path("unpublished").asInt())
+                .isEqualTo(routes + 1);
+        assertThat(b.path("counts").path("upstreams").asInt()).isPositive();
+        assertThat(b.path("counts").has("policies/authz")).isTrue();
+        assertThat(b.path("upstreamTargets").asInt()).isPositive();
+        assertThat(b.path("pluginUse").path("cors").asInt()).isPositive();
+        assertThat(b.path("configRevision").asLong()).isPositive();
+        assertThat(b.path("lastPublish").path("changeSetId").asText()).isEqualTo(cs);
+        assertThat(call("POST", "/admin/v1/summary", as("admin"), "{}").status()).isEqualTo(405);
+        assertThat(call("GET", "/admin/v1/summary", null, null).status()).isEqualTo(401);
+    }
+
+    @Test
     void rollbackThroughTheApi() throws Exception {
         seed();
         String cs = newChangeSet("rb");

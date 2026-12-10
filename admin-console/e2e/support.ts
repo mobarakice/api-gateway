@@ -78,16 +78,20 @@ export async function expectAccessible(page: Page, what: string) {
     `axe on ${what}`).toEqual([]);
 }
 
-/** Waits until every gateway answers `path` with `status`; returns the elapsed milliseconds. */
-export async function untilGateways(path: string, status: number, headers: Record<string, string> = {},
-  timeoutMs = 10_000): Promise<number> {
+/**
+ * Waits until every gateway answers `path` with `status` (or a status the predicate accepts); returns the elapsed
+ * milliseconds.
+ */
+export async function untilGateways(path: string, status: number | ((s: number) => boolean),
+  headers: Record<string, string> = {}, timeoutMs = 10_000): Promise<number> {
+  const ok = typeof status === 'number' ? (s: number) => s === status : status;
   const t0 = Date.now();
   const pending = new Set(GATEWAYS);
   while (pending.size > 0) {
     for (const g of [...pending]) {
       try {
         const r = await fetch(g + path, { headers });
-        if (r.status === status) {
+        if (ok(r.status)) {
           pending.delete(g);
         }
       } catch {
@@ -98,7 +102,7 @@ export async function untilGateways(path: string, status: number, headers: Recor
       break;
     }
     if (Date.now() - t0 > timeoutMs) {
-      throw new Error(`${[...pending].join(', ')} did not answer ${path} with ${status} within ${timeoutMs} ms`);
+      throw new Error(`${[...pending].join(', ')} did not answer ${path} with ${typeof status === 'number' ? String(status) : 'the expected status'} within ${timeoutMs} ms`);
     }
     await new Promise((r) => setTimeout(r, 50));
   }

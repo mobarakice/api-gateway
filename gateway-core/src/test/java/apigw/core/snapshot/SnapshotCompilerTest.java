@@ -107,6 +107,20 @@ class SnapshotCompilerTest {
     }
 
     @Test
+    void unpublishedRoutesAreValidatedButNotRouted() throws Exception {
+        Snapshot s = compile("", "", "{\"id\":\"live\",\"path\":\"/a\",\"serviceId\":\"s\"},"
+                + "{\"id\":\"dark\",\"path\":\"/b\",\"serviceId\":\"s\",\"enabled\":false}");
+        assertThat(s.routeCount()).isEqualTo(1);
+        assertThat(only(s, "/a").id()).isEqualTo("live");
+        assertThat(s.router().match("h", "GET", "/b", null, io.vertx.core.MultiMap.caseInsensitiveMultiMap(),
+                new apigw.core.routing.RouteMatch())).isFalse();
+        // Its plugins are still compiled, so a broken unpublished route cannot be published by accident.
+        assertThatThrownBy(() -> compile("", "", "{\"id\":\"dark\",\"path\":\"/b\",\"serviceId\":\"s\","
+                + "\"enabled\":false,\"plugins\":[{\"name\":\"auth\",\"config\":{}}]}"))
+                .isInstanceOf(ConfigException.class).hasMessageContaining("routes[0].plugins[0]");
+    }
+
+    @Test
     void reportsUnknownPluginsAndPluginConfigErrorsWithPaths() {
         assertThatThrownBy(() -> compile("{\"name\":\"nope\"}", "{\"name\":\"auth\",\"config\":{}}",
                 "{\"id\":\"a\",\"path\":\"/\",\"serviceId\":\"s\"}"))

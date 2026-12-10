@@ -2,7 +2,7 @@ import { useState, type SyntheticEvent, type ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { useChangeSets, useCreateChangeSet, useMe } from '../api/hooks';
 import { useAuth } from '../auth/AuthContext';
-import { KINDS } from '../kinds';
+import { KINDS, type KindDef } from '../kinds';
 import { can } from '../roles';
 import { useActiveChangeSet } from './ActiveChangeSet';
 import { Dialog, ProblemAlert } from './ui';
@@ -65,6 +65,8 @@ function ChangeSetPicker() {
   );
 }
 
+const GROUPS: KindDef['group'][] = ['Traffic', 'Access', 'Plugins', 'Platform'];
+
 export function Layout({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const me = useMe();
@@ -84,13 +86,28 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="body">
         <nav aria-label="Main" className="sidenav">
           <ul>
-            <li><NavLink className={link} to="/" end>Gateways</NavLink></li>
-            {KINDS.map((k) => <li key={k.slug}><NavLink className={link} to={`/objects/${k.slug}`}>{k.label}</NavLink></li>)}
-            <li><NavLink className={link} to="/settings">Settings</NavLink></li>
-            <li><NavLink className={link} to="/plugins">Plugin catalog</NavLink></li>
+            <li><NavLink className={link} to="/" end>Dashboard</NavLink></li>
+          </ul>
+          {GROUPS.map((g) => (
+            <div key={g}>
+              <h2 className="nav-group">{g}</h2>
+              <ul>
+                {KINDS.filter((k) => k.group === g).map((k) => (
+                  <li key={k.slug}><NavLink className={link} to={`/objects/${k.slug}`}>{k.label}</NavLink></li>
+                ))}
+                {g === 'Plugins' && <li><NavLink className={link} to="/plugins">Plugin catalog</NavLink></li>}
+                {g === 'Platform' && <li><NavLink className={link} to="/settings">Settings</NavLink></li>}
+              </ul>
+            </div>
+          ))}
+          <h2 className="nav-group">Changes</h2>
+          <ul>
             <li><NavLink className={link} to="/changesets">Change sets</NavLink></li>
             <li><NavLink className={link} to="/history">History</NavLink></li>
             {can(role, 'admin') && <li><NavLink className={link} to="/audit">Audit</NavLink></li>}
+          </ul>
+          <ul className="nav-docs">
+            <li><NavLink className={link} to="/docs">Docs and tutorials</NavLink></li>
           </ul>
         </nav>
         <main id="main" tabIndex={-1}>

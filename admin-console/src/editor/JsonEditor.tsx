@@ -33,6 +33,7 @@ export interface JsonEditorProps {
   plugins?: ReadonlyMap<string, Schema> | undefined;
   refs?: Readonly<Record<string, readonly string[]>> | undefined;
   ownPlugin?: string | undefined;
+  ownPluginAt?: string | undefined;
   disabled?: boolean | undefined;
   minLines?: number | undefined;
 }
@@ -44,6 +45,7 @@ const external = Annotation.define<boolean>();
 
 function config(p: JsonEditorProps): SchemaConfig {
   return { schema: p.schema, root: p.root ?? p.schema, plugins: p.plugins ?? NO_PLUGINS, ownPlugin: p.ownPlugin,
+    ownPluginAt: p.ownPluginAt,
     refs: p.refs ?? {} };
 }
 
@@ -389,7 +391,7 @@ function Editor(p: JsonEditorProps) {
     if (view !== null) {
       forceLinting(view);
     }
-  }, [p.errors, p.schema, p.plugins, p.ownPlugin]);
+  }, [p.errors, p.schema, p.plugins, p.ownPlugin, p.ownPluginAt]);
 
   return (
     <div className={invalid ? 'field field-wide field-invalid json-editor' : 'field field-wide json-editor'}>

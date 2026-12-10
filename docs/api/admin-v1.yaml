@@ -190,6 +190,44 @@ paths:
                         source: {type: string}
                         configError: {type: string}
                         behind: {type: boolean}
+  /summary:
+    get:
+      tags: [status]
+      summary: Live object counts for the console dashboard, from one consistent read (viewer+). Counts only, no values
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  revision: {type: integer, description: etcd revision of the read}
+                  configRevision: {type: integer, description: Revision of the last publish (0 = none)}
+                  lastPublish:
+                    type: object
+                    properties:
+                      seq: {type: integer}
+                      changeSetId: {type: string}
+                      publishedAt: {type: string, format: date-time}
+                  counts:
+                    type: object
+                    description: Live objects per collection path (routes, services, upstreams, consumers, credentials,
+                      plugin-configs, global-plugins, policies/authz, policies/revoked-tokens, policies/cache-purge,
+                      certificates)
+                    additionalProperties: {type: integer}
+                  routes:
+                    type: object
+                    description: Routes by publish state (`spec.enabled`, ADR 0029)
+                    properties:
+                      published: {type: integer}
+                      unpublished: {type: integer}
+                  upstreamTargets: {type: integer, description: Targets across all upstreams}
+                  pluginUse:
+                    type: object
+                    description: Plugin name to the number of route, service and consumer plugin entries and global
+                      plugins that use it
+                    additionalProperties: {type: integer}
   /audit:
     get:
       tags: [status]

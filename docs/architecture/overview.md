@@ -166,3 +166,4 @@ JVM vs native report) is not started.
 | [0026](../adr/0026-revocation-sweeper.md) | Revoke by pasting a JWT; remove expired revocations automatically | Accepted |
 | [0027](../adr/0027-request-pattern-matching.md) | Pattern matching in the request path: uri-blocker, header-blocker, regex rewrite (RE2J) | Accepted |
 | [0028](../adr/0028-schema-driven-console.md) | Schema-driven console: object schemas, compact forms, JSON editor (CodeMirror 6) | Accepted |
+| [0029](../adr/0029-route-publish-dashboard-docs.md) | Route publish state (`enabled`), dashboard summary endpoint, in-console docs | Accepted |

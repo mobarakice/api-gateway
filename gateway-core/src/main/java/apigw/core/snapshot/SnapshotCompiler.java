@@ -113,6 +113,7 @@ public final class SnapshotCompiler {
         Map<String, RouteTrie.Builder> exact = new HashMap<>();
         Map<String, RouteTrie.Builder> wildcard = new HashMap<>();
         RouteTrie.Builder anyHost = null;
+        int served = 0;
         for (int i = 0; i < config.routes().size(); i++) {
             Route r = config.routes().get(i);
             Service s = services.get(r.serviceId());
@@ -122,6 +123,12 @@ public final class SnapshotCompiler {
                 errors.add(new ConfigError("routes[" + i + "]", "tenant-scoped routes need an authentication plugin "
                         + "(at route, service or global scope)"));
             }
+            if (!r.enabled()) {
+                // Unpublished: checked and its plugins compiled above, so publishing it later cannot fail
+                // for a reason the change set did not show; it has no router entry and no meters.
+                continue;
+            }
+            served++;
             CompiledRoute cr = route(r, s, upstreams.get(s.upstreamId()), settings, chain);
             // Lets the telemetry service drop meters of routes the published snapshot no longer has.
             ctx.use(cr.telemetry());
@@ -156,7 +163,7 @@ public final class SnapshotCompiler {
                 settings.viaName(), settings.maxRequestBodyBytes(),
                 settings.upstreamAllowCidrs().stream().map(Cidr::parse).toList());
         return new Snapshot(GENERATION.incrementAndGet(), config.revision(), cs, router, upstreams,
-                config.routes().size(), security, ctx.resources(), CachePurges.of(config.cachePurges()));
+                served, security, ctx.resources(), CachePurges.of(config.cachePurges()));
     }
 
     /** Per-compile state shared by the resolve calls. */

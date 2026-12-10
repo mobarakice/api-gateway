@@ -91,8 +91,8 @@ public final class ConfigValidator {
             retries(r.retries(), p + ".retries");
             tenantId(r.tenantId(), p + ".tenantId");
             crossTenant(r.tenantId(), serviceTenant.get(r.serviceId()), p + ".serviceId", "service");
-            String sig = signature(r);
-            Integer prev = signatures.putIfAbsent(sig, i);
+            // An unpublished route may duplicate a served one (a staged replacement, say); two served may not.
+            Integer prev = r.enabled() ? signatures.putIfAbsent(signature(r), i) : null;
             if (prev != null) {
                 err(p, "matches exactly the same requests as routes[" + prev + "] with the same priority");
             }

@@ -3,13 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { specErrors } from '../api/errors';
 import { useChangeSet, useList, useMe, useObject, useStage } from '../api/hooks';
-import type { JsonObject, StoredObject } from '../api/types';
+import type { Json, JsonObject, StagedOp, StoredObject } from '../api/types';
 import { useActiveChangeSet } from '../components/ActiveChangeSet';
 import { TextInput } from '../components/fields';
 import { NewChangeSetDialog } from '../components/Layout';
 import { Dialog, ErrorSummary, Loading, ProblemAlert, Time } from '../components/ui';
+import { isPublished, PublishBadge, savedVersion, withPublished } from '../components/Publish';
 import { ObjectForm, PluginSelect } from '../forms/ObjectForm';
-import { SpecJsonEditor } from '../forms/SpecJsonEditor';
+import { docValue, ObjectJsonEditor } from '../forms/ObjectJsonEditor';
 import { kindBySlug, type KindDef } from '../kinds';
 import { can } from '../roles';
 import { isObject } from '../schema/model';
@@ -86,14 +87,15 @@ export function ObjectEditor(p: EditorProps) {
   const initialSpec = p.isNew ? {} : isObject(env?.spec) ? env.spec : {};
   const initialTenant = typeof env?.tenantId === 'string' ? env.tenantId : undefined;
   return (
-    <EditorForm {...p} live={live.data ?? undefined} staged={staged?.action} initialSpec={initialSpec}
+    <EditorForm {...p} live={live.data ?? undefined} stagedOp={staged} initialSpec={initialSpec}
       initialTenant={initialTenant} />
   );
 }
 
-function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: 'PUT' | 'DELETE' | undefined;
+function EditorForm(p: EditorProps & { live: StoredObject | undefined; stagedOp: StagedOp | undefined;
   initialSpec: JsonObject; initialTenant: string | undefined }) {
   const { kind, live } = p;
+  const staged = p.stagedOp?.action;
   const me = useMe();
   const canWrite = can(me.data?.role, kind.writeRole);
   const active = useActiveChangeSet();
@@ -107,6 +109,9 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
   const [jwtError, setJwtError] = useState<string | undefined>();
   const [view, setView] = useState<'form' | 'json'>('form');
   const [jsonInvalid, setJsonInvalid] = useState(false);
+  /** The JSON view's document as last emitted by the editor (kept so typing is never reformatted). */
+  const [jsonRaw, setJsonRaw] = useState<Json | undefined>();
+  const [jsonId, setJsonId] = useState<string | undefined>();
   const [switchRefused, setSwitchRefused] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const fromJwt = p.isNew && kind.idFromJwt === true;
@@ -124,7 +129,10 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
     setAttempted(true);
     const local = new Map<string, string[]>();
     if (view === 'json' && jsonInvalid) {
-      local.set('', ['the JSON has a syntax error: fix it before staging']);
+      local.set('', ['the JSON is not a valid object with a "spec" object: fix it before staging']);
+    }
+    if (view === 'json' && !p.isNew && jsonId !== p.id) {
+      local.set('id', ['the name cannot be changed: create a new object instead']);
     }
     if (fromJwt) {
       if (newId === undefined) {
@@ -150,6 +158,31 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
       },
     });
   };
+  const saved = savedVersion(live, p.stagedOp);
+  const savedPublished = saved === undefined ? undefined : isPublished(saved.spec);
+  const publishable = kind.publishable === true && !p.isNew && live !== undefined;
+  /** Stages the route as the editor shows it, published or not; like any edit it goes live with the change set. */
+  const togglePublished = () => {
+    if (active.id === undefined || p.apiPath === undefined || savedPublished === undefined || jsonInvalid) {
+      return;
+    }
+    const next = !savedPublished;
+    const nextSpec = withPublished(spec, next);
+    setLocalErrors(new Map());
+    stage.mutate({
+      path: p.apiPath, changeSet: active.id, ifMatch: live?.etag,
+      body: { spec: nextSpec, ...(tenantId ? { tenantId } : {}) },
+    }, {
+      onSuccess: () => {
+        setSpec(nextSpec);
+        if (view === 'json') {
+          setJsonRaw(docValue(kind, { id, tenantId, spec: nextSpec }));
+        }
+        setDone(`Staged: ${kind.singular} ${id ?? ''} ${next ? 'published' : 'unpublished'}`
+          + `${next ? '' : '; gateways keep serving it until the change set is published'}.`);
+      },
+    });
+  };
   const remove = () => {
     if (active.id === undefined || p.apiPath === undefined) {
       return;
@@ -165,17 +198,26 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
   const fieldErrors = stage.error instanceof ApiError && (stage.error.problem.errors?.length ?? 0) > 0;
   return (
     <>
+      <div className="object-bar">
+        {publishable && <PublishBadge live={isPublished(live.spec)} staged={savedPublished} />}
+        {live && (
+          <span className="muted">
+            Live revision {live.revision}, updated <Time at={live.updatedAt} />
+            {live.updatedBy ? ` by ${live.updatedBy}` : ''}.
+          </span>
+        )}
+        {publishable && canWrite && savedPublished !== undefined && (
+          <button type="button" className={savedPublished ? 'btn btn-warn' : 'btn btn-ok'}
+            disabled={disabled || jsonInvalid} onClick={togglePublished}>
+            {savedPublished ? 'Unpublish' : 'Publish'}
+          </button>
+        )}
+      </div>
       <StageBanner canWrite={canWrite} role={me.data?.role} />
-      {p.staged && (
+      {staged && (
         <p className="alert alert-warn">
-          This change set already stages a {p.staged === 'PUT' ? 'change to' : 'deletion of'} this object.
-          {p.staged === 'PUT' ? ' The form shows the staged version.' : ''}
-        </p>
-      )}
-      {live && (
-        <p className="muted">
-          Live revision {live.revision}, updated <Time at={live.updatedAt} />
-          {live.updatedBy ? ` by ${live.updatedBy}` : ''}.
+          This change set already stages a {staged === 'PUT' ? 'change to' : 'deletion of'} this object.
+          {staged === 'PUT' ? ' The editor shows the staged version.' : ''}
         </p>
       )}
       <ErrorSummary errors={errors} />
@@ -186,6 +228,35 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
         </p>
       )}
       <form onSubmit={submit} noValidate>
+        {!fromJwt && (
+          <div className="editor-tabs">
+            <div className="tabs" role="group" aria-label="Edit as">
+              <button type="button" className="tab" aria-pressed={view === 'form'}
+                onClick={() => {
+                  if (jsonInvalid) {
+                    setSwitchRefused(true);
+                    return;
+                  }
+                  setView('form');
+                }}>Form</button>
+              <button type="button" className="tab" aria-pressed={view === 'json'}
+                onClick={() => {
+                  setSwitchRefused(false);
+                  if (view !== 'json') {
+                    setJsonRaw(docValue(kind, { id, tenantId, spec }));
+                    setJsonId(id);
+                  }
+                  setView('json');
+                }}>JSON</button>
+            </div>
+            <p className="hint">
+              Both views edit the whole {kind.singular}{kind.tenant ? ': name, tenant and settings' : ': name and settings'}.
+            </p>
+          </div>
+        )}
+        {switchRefused && jsonInvalid && (
+          <p className="alert alert-warn" role="alert">Fix the JSON before switching to the form.</p>
+        )}
         {fromJwt && (
           <JwtRevokeInput disabled={disabled} errors={errors.get('token') ?? (jwtError ? [jwtError] : undefined)}
             onChange={(d, err) => {
@@ -196,46 +267,38 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; staged: '
               setDone(undefined);
             }} />
         )}
-        {p.isNew && !fromJwt && kind.idIsPlugin === true && (
+        {view === 'form' && p.isNew && !fromJwt && kind.idIsPlugin === true && (
           <GlobalPluginIdSelect collection={kind.collection} value={newId} errors={errors.get('id')}
             disabled={disabled} onChange={(v) => { setNewId(v); setSpec({}); }} />
         )}
-        {p.isNew && !fromJwt && kind.idIsPlugin !== true && (
+        {view === 'form' && p.isNew && !fromJwt && kind.idIsPlugin !== true && (
           <TextInput label="Name" required value={newId} errors={errors.get('id')}
             disabled={disabled} maxLength={128} onChange={setNewId}
             hint="Unique within this collection; it cannot be changed later." />
         )}
-        {kind.tenant && (
+        {view === 'form' && kind.tenant && (
           <TextInput label="Tenant" value={tenantId} errors={errors.get('tenantId')} disabled={disabled}
             hint="Optional. Tenant-scoped objects are isolated from other tenants." onChange={setTenantId} />
-        )}
-        {!fromJwt && (
-          <div className="view-switch" role="group" aria-label="Edit as">
-            <button type="button" className="btn btn-small" aria-pressed={view === 'form'}
-              onClick={() => {
-                if (jsonInvalid) {
-                  setSwitchRefused(true);
-                  return;
-                }
-                setView('form');
-              }}>Form</button>
-            <button type="button" className="btn btn-small" aria-pressed={view === 'json'}
-              onClick={() => { setSwitchRefused(false); setView('json'); }}>JSON</button>
-          </div>
-        )}
-        {switchRefused && jsonInvalid && (
-          <p className="alert alert-warn" role="alert">Fix the JSON syntax error before switching to the form.</p>
         )}
         {!fromJwt && view === 'form' && (
           <ObjectForm kind={kind} id={id} spec={spec} errors={errors} disabled={disabled} attempted={attempted}
             onChange={(s) => { setSpec(s); setDone(undefined); }} />
         )}
         {!fromJwt && view === 'json' && (
-          <SpecJsonEditor kind={kind} id={id} spec={spec} errors={errors} disabled={disabled}
-            onChange={(s) => {
-              setJsonInvalid(s === undefined);
-              if (s !== undefined) {
-                setSpec(s);
+          <ObjectJsonEditor kind={kind} isNew={p.isNew} value={jsonRaw} errors={errors} disabled={disabled}
+            onChange={(raw, doc, valid) => {
+              if (valid) {
+                setJsonRaw(raw);
+              }
+              setJsonInvalid(doc === undefined);
+              if (doc !== undefined) {
+                setSpec(doc.spec);
+                setTenantId(kind.tenant ? doc.tenantId : undefined);
+                if (p.isNew) {
+                  setNewId(doc.id);
+                } else {
+                  setJsonId(doc.id);
+                }
                 setSwitchRefused(false);
               }
               setDone(undefined);

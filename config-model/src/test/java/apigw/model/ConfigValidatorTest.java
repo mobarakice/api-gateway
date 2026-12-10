@@ -62,6 +62,14 @@ class ConfigValidatorTest {
     }
 
     @Test
+    void anUnpublishedRouteMayDuplicateAPublishedOneButIsOtherwiseChecked() {
+        assertThat(errors(doc("{\"id\":\"a\",\"path\":\"/p\",\"serviceId\":\"s\"},"
+                + "{\"id\":\"b\",\"path\":\"/p\",\"serviceId\":\"s\",\"enabled\":false}", S, U))).isEmpty();
+        assertThat(errors(doc("{\"id\":\"a\",\"path\":\"/p\",\"serviceId\":\"nope\",\"enabled\":false}", S, U)))
+                .contains("routes[0].serviceId: references unknown service 'nope'");
+    }
+
+    @Test
     void checksUpstreams() {
         assertThat(errors(doc("", "", "{\"id\":\"u\",\"targets\":[{\"host\":\"\",\"port\":0,\"weight\":0}],"
                 + "\"balancer\":\"consistent-hash\"},{\"id\":\"v\",\"targets\":[]}")))

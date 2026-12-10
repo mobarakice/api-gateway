@@ -2,7 +2,8 @@ import { Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
 import { AuditPage } from './pages/AuditPage';
 import { ChangeSetPage, ChangeSetsPage } from './pages/ChangeSets';
-import { GatewaysPage } from './pages/GatewaysPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { DocsPage } from './pages/DocsPage';
 import { HistoryEntryPage, HistoryPage } from './pages/History';
 import { NotFound } from './pages/NotFound';
 import { ObjectPage } from './pages/ObjectPage';
@@ -14,7 +15,8 @@ export function App() {
   return (
     <Layout>
       <Routes>
-        <Route path="/" element={<GatewaysPage />} />
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/docs" element={<DocsPage />} />
         <Route path="/objects/:slug" element={<ObjectsPage />} />
         <Route path="/objects/:slug/new" element={<ObjectPage />} />
         <Route path="/objects/:slug/:id" element={<ObjectPage />} />

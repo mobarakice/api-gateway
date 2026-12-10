@@ -2,6 +2,7 @@ import type { KindDef } from '../kinds';
 import { ObjectEditor } from './ObjectPage';
 
 const SETTINGS: KindDef = {
+  group: 'Platform',
   slug: 'settings', collection: 'settings', label: 'Settings', singular: 'settings', writeRole: 'admin', tenant: false,
   intro: 'Global gateway settings.',
   schema: 'settings',

@@ -85,6 +85,12 @@
         "type": "string"
       }
     },
+    "enabled": {
+      "title": "Published",
+      "description": "Off = unpublished: the route stays in the config and is validated, but gateways do not serve it (its requests fall through to other routes or get 404).",
+      "type": "boolean",
+      "default": true
+    },
     "preserveHost": {
       "title": "Preserve Host header",
       "description": "Send the client's Host upstream instead of the target's.",
