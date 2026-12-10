@@ -11,7 +11,6 @@ export function HistoryPage() {
   return (
     <section aria-labelledby="page-title">
       <h1 id="page-title">History</h1>
-      <p className="muted">Published change sets, newest first. Recent entries can be rolled back.</p>
       <ProblemAlert error={h.error} />
       {h.isPending ? <Loading what="history" /> : (
         <table>

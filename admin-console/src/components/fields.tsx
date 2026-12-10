@@ -2,7 +2,8 @@ import { useId, useState, type ReactNode } from 'react';
 
 /**
  * Labelled control with hint and errors wired through aria-describedby / aria-invalid (WCAG 2.2:
- * 1.3.1, 3.3.1, 3.3.2). The control is rendered by `children(id, describedBy, invalid)`.
+ * 1.3.1, 3.3.1, 3.3.2). The control is rendered by `children(id, describedBy, invalid)`. The hint is
+ * for assistive tech only: on screen a field shows its label and a short placeholder, and errors.
  */
 export function Field(props: {
   label: string;
@@ -26,7 +27,7 @@ export function Field(props: {
         {props.required && <span className="req" aria-hidden="true"> *</span>}
         {props.required && <span className="visually-hidden"> (required)</span>}
       </label>
-      {props.hint && <p className="hint" id={hintId}>{props.hint}</p>}
+      {props.hint && <p className="visually-hidden" id={hintId}>{props.hint}</p>}
       {props.children(id, described === '' ? undefined : described, errors.length > 0)}
       {errors.length > 0 && (
         <ul className="field-errors" id={errId}>
@@ -159,8 +160,8 @@ export function MapInput(p: Base & { value: Record<string, string> | undefined;
     <Field label={p.label} required={p.required} hint={p.hint ?? 'One name=value per line.'}
       errors={[...(bad ? [bad] : []), ...(p.errors ?? [])]} wide>
       {(id, d, invalid) => (
-        <textarea id={id} rows={3} value={text} aria-describedby={d} aria-invalid={invalid || undefined}
-          spellCheck={false} disabled={p.disabled}
+        <textarea id={id} rows={3} value={text} placeholder={p.placeholder} aria-describedby={d}
+          aria-invalid={invalid || undefined} spellCheck={false} disabled={p.disabled}
           onChange={(e) => {
             setText(e.target.value);
             const out: Record<string, string> = {};
@@ -202,10 +203,10 @@ export function CheckboxGroup(p: Base & { options: readonly string[]; value: str
         {p.required && <span className="req" aria-hidden="true"> *</span>}
         {p.required && <span className="visually-hidden"> (required)</span>}
       </legend>
-      {p.hint && <p className="hint" id={`${id}-hint`}>{p.hint}</p>}
+      {p.hint && <p className="visually-hidden" id={`${id}-hint`}>{p.hint}</p>}
       <div className="check-options">
         {p.options.map((o) => (
-          <label key={o} className="check">
+          <label key={o} className="check chip">
             <input type="checkbox" checked={chosen.has(o)} disabled={p.disabled}
               onChange={(e) => {
                 // Keep the schema's order, so the stored list is stable.

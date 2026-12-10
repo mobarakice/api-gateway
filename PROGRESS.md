@@ -839,6 +839,30 @@ Checks (2026-12-09; this host has no GraalVM toolchain, so Gradle ran in
 - NOT RUN: `integrationTest` / `nativeIntegrationTest` (Testcontainers needs a host toolchain; the request-path change
   is covered by unit and native tests).
 
+## Console: cleaner pages, placeholders instead of hint text (2026-12-10, ADR 0028 amendment; Linux x86_64, Oracle GraalVM 25.0.4 in its container image, Docker)
+
+- Design canvas first (routes list, route editor), then implemented in the console.
+- Forms: a field shows its label and a short placeholder only. Placeholder = schema `x-placeholder` (new, on 18 object
+  schema fields), else first `examples`, else `default`. Description, default and range stay on the control via
+  `aria-describedby` but are visually hidden; group and list descriptions likewise. Name and tenant share the spec's
+  grid in one card. Enum arrays (methods) are toggle chips over real checkboxes.
+- Pages: no intro paragraphs, no "How to configure …" links, no dashboard "New here?" callout, no sign-in subtitle
+  (docs stay in the side menu). Lists get a filter box (name and columns, current page), a single-page list hides the
+  pager, and a disabled Publish/Unpublish says why in its tooltip. Editor: Form | JSON switch in the status line;
+  actions row Stage / Cancel … Publish·Unpublish / Stage deletion. Kind `intro` texts removed.
+- Restyle (`styles.css`): 56 px top bar, pill side menu, table and form cards, 36 px controls, segmented controls,
+  status dots; light and dark tokens (new `--surface-2`, `--line`, `--placeholder`, `--accent-bg`).
+- Docs: ADR 0028 amendment (`x-placeholder`, hidden descriptions), `docs/operations/admin-console.md`, CLAUDE.md.
+- `./gradlew build` green (in the Oracle GraalVM 25.0.4 image; `ObjectSchemasTest` accepts the new keyword). A first
+  run that overlapped image builds and e2e had `HttpForwarderTest.streamsLargeBodiesBothWays` time out and the Gradle
+  daemon die; the rerun alone was green. No Java change, so `nativeTest` was not rerun.
+- Console: `pnpm lint`, `pnpm typecheck`, `pnpm test` 88/88 (new: no docs link + list filter; placeholder from the
+  schema with the description hidden but still the accessible description; disabled-button tooltip).
+- Bundle: main chunk 468.1 → 466.5 KB (gzip 137.0 → 136.3 KB); CSS 12.7 → 15.2 KB.
+- Control-plane (native) and console images rebuilt. e2e: OIDC suite 12/12 (axe on every page, zero CSP violations;
+  the docs test now goes through the side menu), local-auth suite 3/3; the stack was put back on
+  `compose.local-auth.yml`. Light and dark screenshots checked.
+
 ## Known blockers
 
 - BLOCKED: reference benchmark host. The spec's reference host (2 vCPU / 4 GB, Linux) and a separate

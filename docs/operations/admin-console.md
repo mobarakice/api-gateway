@@ -57,26 +57,30 @@ The full walkthrough, with the console and API forms of each step, is in the use
 - **Dashboard** (home): gateway pods serving and behind, the config revision, open change sets, plugins in use,
   and live counts per object kind (routes published and unpublished, upstream targets, API keys) from
   `GET /admin/v1/summary`. Each count links to its list.
-- **Object lists**, grouped in the side menu as Traffic, Access, Plugins and Platform. The routes list has a
-  **Status** column, an **All | Published | Unpublished** filter and a **Publish** / **Unpublish** button per row
-  ([ADR 0029](../adr/0029-route-publish-dashboard-docs.md)).
+- **Object lists**, grouped in the side menu as Traffic, Access, Plugins and Platform. Each list has a filter box
+  (name and the list's columns, on the current page). The routes list also has a **Status** column, an
+  **All | Published | Unpublished** filter and a **Publish** / **Unpublish** button per row
+  ([ADR 0029](../adr/0029-route-publish-dashboard-docs.md)); without a selected change set the button is disabled.
 - **Docs and tutorials** (`/docs`): how the objects fit together, a step-by-step "expose your first API"
   tutorial, and a short section per object kind, plugin family, CORS, rate limiting and settings, with a search
-  box. Each list page links to its section. The reference pages under `docs/` stay the authority.
+  box, in the side menu. Pages themselves carry no intro or how-to text. The reference pages under `docs/` stay
+  the authority.
 
 ## Editing objects
 
 Each object page starts with a status line (routes: **Published** or **Unpublished**, and what the active change
-set will change that to), the live revision, and for routes a **Publish** / **Unpublish** button. That button stages
-the route as the editor shows it, with `enabled` switched; like every edit it takes effect when the change set is
-published.
+set will change that to), when it was last updated, and a **Form | JSON** switch that comes before every field.
+Both views edit the whole object (name, tenant and spec), and either can be staged.
 
-Below it, a **Form | JSON** switch comes before every field. Both views edit the whole object (name, tenant and
-spec), and either can be staged.
+The actions are below the form: **Stage**, **Cancel**, and on the right, for routes, **Publish** / **Unpublish** and
+**Stage deletion**. Publish / Unpublish stages the route as the editor shows it, with `enabled` switched; like every
+edit it takes effect when the change set is published.
 
 - **Form:** generated from the object kind's JSON Schema (`GET /admin/v1/schemas/{kind}`, files in
   `config-model/src/main/resources/schemas/objects/`, [ADR 0028](../adr/0028-schema-driven-console.md)). Every field
-  the gateway accepts is there, with its description, default and range as the hint. Nested settings (timeouts,
+  the gateway accepts is there. On screen a field shows its label and a short placeholder (the schema's
+  `x-placeholder`, else an example or the default); its description, default and range are read out by screen
+  readers but not shown (the JSON view shows them on hover). Nested settings (timeouts,
   retries, pool, health checks, circuit breaker, TLS) are collapsed groups, and a group's summary line shows what
   is set. Groups whose presence turns a feature on (retries, circuit breaker, active and passive health checks)
   have an **Enable …** checkbox. Enabling one with no fields set uses every default. The browser checks the

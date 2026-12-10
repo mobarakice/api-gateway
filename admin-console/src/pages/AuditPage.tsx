@@ -13,7 +13,6 @@ export function AuditPage() {
   return (
     <section aria-labelledby="page-title">
       <h1 id="page-title">Audit</h1>
-      <p className="muted">The recent window kept in etcd (ADR 0021); the full archive is in the log pipeline.</p>
       <ProblemAlert error={audit.error} />
       {audit.isPending ? <Loading what="audit events" /> : (
         <table>

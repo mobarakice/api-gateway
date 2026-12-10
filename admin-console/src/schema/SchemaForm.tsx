@@ -4,7 +4,8 @@ import type { Json, JsonObject } from '../api/types';
 import { CheckboxGroup, LinesInput, MapInput, NumberInput, Select, TextInput, TriBool } from '../components/fields';
 import { LazyJsonEditor } from '../editor/LazyJsonEditor';
 import {
-  childPath, defaultText, description, isObject, presence, prune, rangeText, resolve, shape, text, title, withKey,
+  childPath, defaultText, description, isObject, placeholder, presence, prune, rangeText, resolve, shape, text, title,
+  withKey,
   type Schema,
 } from './model';
 
@@ -35,6 +36,8 @@ interface NodeProps {
   errors: Map<string, string[]>;
   disabled?: boolean | undefined;
   override?: Override | undefined;
+  /** Controls placed before the root object's fields, in the same grid (an object's name and tenant). */
+  leading?: ReactNode;
 }
 
 function hintOf(s: Schema): string | undefined {
@@ -55,7 +58,8 @@ function SchemaNode(p: NodeProps) {
   }
   const sh = shape(s, p.root);
   const errs = p.errors.get(p.path);
-  const common = { label, required: p.required, hint: hintOf(s), errors: errs, disabled: p.disabled };
+  const common = { label, required: p.required, hint: hintOf(s), errors: errs, disabled: p.disabled,
+    placeholder: placeholder(s) };
   switch (sh.kind) {
     case 'enum': {
       const opts = sh.options.map((o) => ({ value: JSON.stringify(o), label: typeof o === 'string' ? o : JSON.stringify(o) }));
@@ -69,17 +73,13 @@ function SchemaNode(p: NodeProps) {
     case 'string':
       return (
         <TextInput {...common} value={typeof p.value === 'string' ? p.value : undefined}
-          maxLength={typeof s.maxLength === 'number' ? s.maxLength : undefined}
-          placeholder={typeof s.default === 'string' ? s.default
-            : Array.isArray(s.examples) && typeof s.examples[0] === 'string' ? s.examples[0] : undefined}
-          onChange={p.onChange} />
+          maxLength={typeof s.maxLength === 'number' ? s.maxLength : undefined} onChange={p.onChange} />
       );
     case 'number':
       return (
         <NumberInput {...common} integer={sh.integer} value={typeof p.value === 'number' ? p.value : undefined}
           min={typeof s.minimum === 'number' ? s.minimum : undefined}
-          max={typeof s.maximum === 'number' ? s.maximum : undefined}
-          placeholder={typeof s.default === 'number' ? String(s.default) : undefined} onChange={p.onChange} />
+          max={typeof s.maximum === 'number' ? s.maximum : undefined} onChange={p.onChange} />
       );
     case 'boolean':
       return (
@@ -100,7 +100,7 @@ function SchemaNode(p: NodeProps) {
       );
     case 'stringMap':
       return (
-        <MapInput {...common} errors={collect(p.errors, p.path)}
+        <MapInput {...common} placeholder={common.placeholder ?? 'name=value'} errors={collect(p.errors, p.path)}
           value={isObject(p.value) ? Object.fromEntries(Object.entries(p.value).map(([k, v]) => [k, text(v)])) : undefined}
           onChange={(v) => { p.onChange(v); }} />
       );
@@ -172,6 +172,7 @@ function ObjectNode(p: NodeProps & { properties: [string, Schema][]; requiredSet
     return (
       <div className="schema-form">
         {own && <ul className="field-errors">{own.map((e) => <li key={e}>{e}</li>)}</ul>}
+        {p.leading}
         {body}
       </div>
     );
@@ -185,8 +186,9 @@ function ObjectNode(p: NodeProps & { properties: [string, Schema][]; requiredSet
         <span id={`${groupId}-title`}>{label}{p.required ? ' *' : ''}</span>
         <span className="group-summary">{summary(p.schema, p.value)}</span>
       </summary>
-      <div role="group" aria-labelledby={`${groupId}-title`} className="group-body">
-        {description(p.schema) && <p className="hint">{description(p.schema)}</p>}
+      <div role="group" aria-labelledby={`${groupId}-title`} className="group-body"
+        aria-describedby={description(p.schema) ? `${groupId}-desc` : undefined}>
+        {description(p.schema) && <p className="visually-hidden" id={`${groupId}-desc`}>{description(p.schema)}</p>}
         {own && <ul className="field-errors">{own.map((e) => <li key={e}>{e}</li>)}</ul>}
         {on && (
           <div className="field checkbox">
@@ -202,15 +204,16 @@ function ObjectNode(p: NodeProps & { properties: [string, Schema][]; requiredSet
 }
 
 function ArrayNode(p: NodeProps & { item: Schema }) {
+  const descId = useId();
   const items: Json[] = Array.isArray(p.value) ? p.value : [];
   const set = (next: Json[]) => {
     p.onChange(next.length === 0 ? undefined : next);
   };
   const label = title(p.schema, p.label);
   return (
-    <fieldset className="nested field-wide">
+    <fieldset className="nested field-wide" aria-describedby={description(p.schema) ? descId : undefined}>
       <legend>{label}{p.required ? ' *' : ''}</legend>
-      {description(p.schema) && <p className="hint">{description(p.schema)}</p>}
+      {description(p.schema) && <p className="visually-hidden" id={descId}>{description(p.schema)}</p>}
       {p.errors.get(p.path) && <ul className="field-errors">{p.errors.get(p.path)?.map((e) => <li key={e}>{e}</li>)}</ul>}
       {items.map((it, i) => (
         // Items have no identity of their own; the index is the identity.
@@ -236,10 +239,10 @@ function ArrayNode(p: NodeProps & { item: Schema }) {
  * for some paths. Empty values are pruned so server defaults apply, except presence objects (`x-presence`).
  */
 export function SchemaForm(props: { schema: Schema; value: Json | undefined; onChange: (v: Json | undefined) => void;
-  errors: Map<string, string[]>; label?: string; disabled?: boolean; override?: Override }) {
+  errors: Map<string, string[]>; label?: string; disabled?: boolean; override?: Override; leading?: ReactNode }) {
   return (
     <SchemaNode schema={props.schema} root={props.schema} value={props.value} path="" label={props.label ?? 'config'}
-      required={false} errors={props.errors} disabled={props.disabled} override={props.override}
+      required={false} errors={props.errors} disabled={props.disabled} override={props.override} leading={props.leading}
       onChange={(v) => { props.onChange(prune(v, props.schema)); }} />
   );
 }

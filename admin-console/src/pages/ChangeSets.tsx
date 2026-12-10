@@ -23,7 +23,6 @@ export function ChangeSetsPage() {
           <button type="button" className="btn btn-primary" onClick={() => { setOpen(true); }}>New change set</button>
         )}
       </div>
-      <p className="muted">Drafts that have not been published. Publishing applies a change set in one etcd transaction.</p>
       <NewChangeSetDialog open={open} onClose={() => { setOpen(false); }} />
       <ProblemAlert error={sets.error} />
       {sets.isPending ? <Loading what="change sets" /> : (

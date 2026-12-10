@@ -27,8 +27,7 @@ export function NewChangeSetDialog(p: { open: boolean; onClose: () => void }) {
       <form onSubmit={submit}>
         <div className="field">
           <label htmlFor="cs-title">Title</label>
-          <p className="hint" id="cs-title-hint">Say what the change is for; it is kept in history and audit.</p>
-          <input id="cs-title" aria-describedby="cs-title-hint" required maxLength={200} value={title}
+          <input id="cs-title" required maxLength={200} value={title} placeholder="e.g. Add orders API"
             onChange={(e) => { setTitle(e.target.value); }} />
         </div>
         <ProblemAlert error={create.error} />
@@ -51,10 +50,10 @@ function ChangeSetPicker() {
   const known = sets.data?.some((s) => s.id === active.id) ?? true;
   return (
     <div className="cs-picker">
-      <label htmlFor="active-cs">Change set</label>
+      <label htmlFor="active-cs" className="visually-hidden">Change set</label>
       <select id="active-cs" value={known ? (active.id ?? '') : ''}
         onChange={(e) => { active.set(e.target.value === '' ? undefined : e.target.value); }}>
-        <option value="">(none selected)</option>
+        <option value="">No change set</option>
         {(sets.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.title} ({s.ops})</option>)}
       </select>
       {can(me.data?.role, 'editor') && (
@@ -80,7 +79,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <ChangeSetPicker />
         <div className="who">
           {me.data && <span>{me.data.subject} <span className="badge">{me.data.role}</span></span>}
-          <button type="button" className="btn btn-small" onClick={() => { void auth.signOut(); }}>Sign out</button>
+          <button type="button" className="btn btn-small btn-ghost" onClick={() => { void auth.signOut(); }}>Sign out</button>
         </div>
       </header>
       <div className="body">

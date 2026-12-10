@@ -35,7 +35,6 @@ export interface KindDef {
   /** Custom controls by spec path; every other field is rendered from the schema. */
   widgets: Readonly<Record<string, Widget>>;
   columns: { label: string; value: (o: StoredObject) => string }[];
-  intro: string;
 }
 
 function s(v: Json | undefined): string {
@@ -57,7 +56,6 @@ export const KINDS: KindDef[] = [
   {
     group: 'Traffic', publishable: true,
     slug: 'routes', collection: 'routes', label: 'Routes', singular: 'route', writeRole: 'editor', tenant: true,
-    intro: 'Match requests by host, method and path, and send them to a service.',
     schema: 'route',
     widgets: { serviceId: { type: 'ref', collection: 'services' }, plugins: { type: 'plugins' } },
     columns: [
@@ -70,7 +68,6 @@ export const KINDS: KindDef[] = [
   {
     group: 'Traffic',
     slug: 'services', collection: 'services', label: 'Services', singular: 'service', writeRole: 'editor', tenant: true,
-    intro: 'A service points at an upstream and carries shared timeouts, retries and plugins.',
     schema: 'service',
     widgets: { upstreamId: { type: 'ref', collection: 'upstreams' }, plugins: { type: 'plugins' } },
     columns: [
@@ -81,7 +78,7 @@ export const KINDS: KindDef[] = [
   {
     group: 'Traffic',
     slug: 'upstreams', collection: 'upstreams', label: 'Upstreams', singular: 'upstream', writeRole: 'editor',
-    tenant: true, intro: 'Target hosts, load balancing, health checks and circuit breaking.',
+    tenant: true,
     schema: 'upstream',
     widgets: { targets: { type: 'targets' } },
     columns: [
@@ -93,7 +90,7 @@ export const KINDS: KindDef[] = [
   {
     group: 'Access',
     slug: 'consumers', collection: 'consumers', label: 'Consumers', singular: 'consumer', writeRole: 'editor',
-    tenant: true, intro: 'API clients: identity, roles and attributes for authorization, and their credentials.',
+    tenant: true,
     schema: 'consumer',
     widgets: { plugins: { type: 'plugins' } },
     columns: [
@@ -104,7 +101,7 @@ export const KINDS: KindDef[] = [
   {
     group: 'Plugins',
     slug: 'plugin-configs', collection: 'plugin-configs', label: 'Plugin configs', singular: 'plugin config',
-    writeRole: 'editor', tenant: true, intro: 'Shared plugin configurations, referenced from routes by configRef.',
+    writeRole: 'editor', tenant: true,
     schema: 'plugin-config',
     widgets: { plugin: { type: 'pluginName' }, config: { type: 'pluginConfig', pluginField: 'plugin' } },
     columns: [{ label: 'Plugin', value: (o) => s(o.spec.plugin) }],
@@ -112,7 +109,7 @@ export const KINDS: KindDef[] = [
   {
     group: 'Plugins',
     slug: 'global-plugins', collection: 'global-plugins', label: 'Global plugins', singular: 'global plugin',
-    writeRole: 'editor', tenant: false, idIsPlugin: true, intro: 'Plugins that run on every route.',
+    writeRole: 'editor', tenant: false, idIsPlugin: true,
     schema: 'global-plugin',
     widgets: { config: { type: 'pluginConfig' } },
     columns: [{ label: 'Enabled', value: (o) => (o.spec.enabled === false ? 'no' : 'yes') }],
@@ -120,7 +117,7 @@ export const KINDS: KindDef[] = [
   {
     group: 'Access',
     slug: 'authz-policies', collection: 'policies/authz', label: 'Authorization policies', singular: 'policy',
-    writeRole: 'editor', tenant: true, intro: 'Allow/deny rules evaluated by the authz plugin (ADR 0016).',
+    writeRole: 'editor', tenant: true,
     schema: 'authz-policy',
     widgets: {},
     columns: [
@@ -132,8 +129,6 @@ export const KINDS: KindDef[] = [
     group: 'Access',
     slug: 'revoked-tokens', collection: 'policies/revoked-tokens', label: 'Revoked tokens', singular: 'revoked token',
     writeRole: 'editor', tenant: false, idFromJwt: true,
-    intro: 'JWTs that gateways reject until they expire. Paste a token; the console derives its ID, issuer and '
-      + 'expiry. The token itself is not stored. Expired entries are removed automatically.',
     schema: 'revoked-token',
     widgets: {},
     columns: [{ label: 'jti', value: (o) => s(o.spec.jti) }, { label: 'Expires', value: (o) => s(o.spec.expiresAt) }],
@@ -141,7 +136,7 @@ export const KINDS: KindDef[] = [
   {
     group: 'Platform',
     slug: 'cache-purges', collection: 'policies/cache-purge', label: 'Cache purges', singular: 'cache purge',
-    writeRole: 'editor', tenant: false, intro: 'Invalidate cached responses by route or tag (ADR 0019).',
+    writeRole: 'editor', tenant: false,
     schema: 'cache-purge',
     widgets: { routeId: { type: 'ref', collection: 'routes' } },
     columns: [{ label: 'Target', value: (o) => s(o.spec.routeId ?? o.spec.tag) },
@@ -151,7 +146,6 @@ export const KINDS: KindDef[] = [
     group: 'Platform',
     slug: 'certificates', collection: 'certificates', label: 'Certificates', singular: 'certificate',
     writeRole: 'admin', tenant: false,
-    intro: 'References to key material held outside etcd. Private keys are never stored or accepted here.',
     schema: 'certificate',
     widgets: {},
     columns: [{ label: 'Certificate', value: (o) => s(o.spec.certRef) }, { label: 'SNI', value: (o) => s(o.spec.sni) }],

@@ -9,6 +9,7 @@
     "upstreamAllowCidrs": {
       "title": "Upstream allow CIDRs",
       "description": "Private/loopback ranges upstream targets may use (SSRF exemptions). Never 0.0.0.0/0.",
+      "x-placeholder": "10.0.0.0/8",
       "type": "array",
       "items": {
         "type": "string"
@@ -17,6 +18,7 @@
     "trustedProxies": {
       "title": "Trusted proxies",
       "description": "CIDRs whose X-Forwarded-For is honoured.",
+      "x-placeholder": "10.0.0.0/8",
       "type": "array",
       "items": {
         "type": "string"

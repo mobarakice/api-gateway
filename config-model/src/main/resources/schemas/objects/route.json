@@ -58,6 +58,7 @@
     "hosts": {
       "title": "Hosts",
       "description": "Lower case; *.example.com allowed. Empty = any host.",
+      "x-placeholder": "api.example.com\n*.example.com",
       "type": "array",
       "items": {
         "type": "string"

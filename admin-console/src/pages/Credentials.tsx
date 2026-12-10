@@ -25,8 +25,6 @@ export function Credentials({ consumerId }: { consumerId: string }) {
   return (
     <section aria-labelledby="creds-title" className="panel">
       <h2 id="creds-title">Credentials</h2>
-      <p className="muted">API keys are write-only: only a salted hash is stored. Live keys are listed; new keys work
-        once their change set is published.</p>
       <ProblemAlert error={list.error ?? issue.error ?? stage.error} />
       {list.isPending ? <Loading what="credentials" /> : (
         <table>

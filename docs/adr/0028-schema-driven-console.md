@@ -50,6 +50,12 @@ For the editor:
   there; before this it was dropped, which silently switched a default-only feature off.
 - **`x-widget: "json"`** marks nodes a form cannot express (recursive authz conditions). The console edits
   them in the JSON editor.
+- **`x-placeholder`** (amendment, 2026-12-10) is the short text shown inside an empty control, such as
+  `api.example.com` for route hosts. Without it the form uses the first `examples` entry, then the `default` (lists:
+  one value per line). Forms show only the label and this placeholder. The `description`, default and range are
+  still attached to the control through `aria-describedby`, but they are visually hidden, so they reach screen
+  readers without filling the page with hint text. List pages carry no intro text or "How to configure" links; the
+  docs are in the side menu.
 - **Forms:** every kind's form is rendered from its schema. A few paths use custom controls: references with
   suggested names, upstream targets, plugin chains, plugin configs. Nested objects are collapsible groups with
   a one-line summary, and enum arrays (methods, retry conditions) are checkbox groups. Client-side schema

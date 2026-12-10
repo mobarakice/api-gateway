@@ -299,7 +299,10 @@ test('a route is unpublished and published again; gateways follow each publish',
 test('docs explain each object and the tutorial links to the forms', async ({ browser }) => {
   const { page } = await session(browser, 'viewer');
   await page.goto('/objects/upstreams');
-  await page.getByRole('link', { name: 'How to configure upstreams' }).click();
+  // Pages carry no how-to text; the docs are one click away in the side navigation.
+  await expect(page.getByRole('link', { name: /How to configure/ })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Docs and tutorials' }).click();
+  await page.getByRole('navigation', { name: 'Topics' }).getByRole('link', { name: 'Upstreams' }).click();
   await expect(page.getByRole('heading', { name: 'Upstreams', level: 2 })).toBeInViewport();
   await expectAccessible(page, 'docs');
   await page.getByLabel('Search the docs').fill('origin');

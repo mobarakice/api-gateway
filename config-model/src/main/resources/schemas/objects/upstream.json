@@ -66,6 +66,7 @@
     "hashKey": {
       "title": "Hash key",
       "description": "ip or header:<name>; required for and only with consistent-hash.",
+      "x-placeholder": "header:x-user-id",
       "type": "string"
     },
     "http2": {
@@ -77,6 +78,7 @@
     "caFile": {
       "title": "CA file",
       "description": "PEM bundle path on the gateway host; https only. Default: platform trust.",
+      "x-placeholder": "/etc/gateway/ca.pem",
       "type": "string"
     },
     "clientCert": {
@@ -91,10 +93,12 @@
       "properties": {
         "certFile": {
           "title": "Certificate file",
+          "x-placeholder": "/etc/gateway/client.pem",
           "type": "string"
         },
         "keyFile": {
           "title": "Key file",
+          "x-placeholder": "/etc/gateway/client-key.pem",
           "type": "string"
         }
       }
@@ -150,6 +154,7 @@
             "host": {
               "title": "Host header",
               "description": "Default: the target's host:port.",
+              "x-placeholder": "Target host:port",
               "type": "string"
             },
             "intervalMs": {
@@ -186,6 +191,7 @@
             "statuses": {
               "title": "Healthy statuses",
               "description": "Default: any 2xx.",
+              "x-placeholder": "Any 2xx",
               "type": "array",
               "items": {
                 "type": "integer",

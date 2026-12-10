@@ -61,10 +61,7 @@ export function DashboardPage() {
   return (
     <section aria-labelledby="page-title">
       <div className="page-head">
-        <div>
-          <h1 id="page-title">Dashboard</h1>
-          <p className="muted">The live configuration the gateways serve. Gateway heartbeats refresh every 5 s.</p>
-        </div>
+        <h1 id="page-title">Dashboard</h1>
         <div className="actions">
           {g.data && (
             <span className={allCurrent ? 'badge badge-ok' : 'badge badge-warn'} role="status">
@@ -153,10 +150,6 @@ export function DashboardPage() {
               ))}
             </ol>
           )}
-          <p className="callout">
-            <strong>New here?</strong> <Link to="/docs#first-api">Expose your first API</Link>: upstream, service,
-            route and plugins in five steps.
-          </p>
         </section>
       </div>
     </section>

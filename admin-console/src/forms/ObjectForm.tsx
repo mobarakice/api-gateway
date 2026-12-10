@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react';
+import { useId, useMemo, type ReactNode } from 'react';
 import { under } from '../api/errors';
 import { useKindSchema, useList, usePlugins, usePluginSchema, useRefIds } from '../api/hooks';
 import type { Json, JsonObject } from '../api/types';
@@ -27,13 +27,13 @@ function RefInput(p: { label: string; hint: string | undefined; required: boolea
   const active = useActiveChangeSet();
   const ids = useRefIds(p.collection, active.id);
   const listId = useId();
+  const noun = p.collection.replace(/s$/, '');
   return (
-    <Field label={p.label} required={p.required} errors={p.errors}
-      hint={p.hint ?? `Name of an existing ${p.collection.replace(/s$/, '')}.`}>
+    <Field label={p.label} required={p.required} errors={p.errors} hint={p.hint ?? `Name of an existing ${noun}.`}>
       {(id, d, invalid) => (
         <>
-          <input id={id} list={listId} value={p.value ?? ''} aria-describedby={d} aria-invalid={invalid || undefined}
-            required={p.required} disabled={p.disabled} autoComplete="off" spellCheck={false}
+          <input id={id} list={listId} value={p.value ?? ''} placeholder={`Choose a ${noun}`} aria-describedby={d}
+            aria-invalid={invalid || undefined} required={p.required} disabled={p.disabled} autoComplete="off" spellCheck={false}
             onChange={(e) => { p.onChange(e.target.value === '' ? undefined : e.target.value); }} />
           <datalist id={listId}>{ids.map((x) => <option key={x} value={x} />)}</datalist>
         </>
@@ -55,14 +55,14 @@ function TargetsEditor(p: OverrideProps & { root: Schema }) {
   return (
     <fieldset className="nested field-wide">
       <legend>{p.label}{p.required ? ' *' : ''}</legend>
-      {p.hint && <p className="hint">{p.hint}</p>}
+      {p.hint && <p className="visually-hidden">{p.hint}</p>}
       {own && <ul className="field-errors">{own.map((e) => <li key={e}>{e}</li>)}</ul>}
       {rows.map((r, i) => (
         <div className="row-fields" key={i}>
-          <TextInput label={`Target ${i + 1} host`} required value={str(r.host)}
+          <TextInput label={`Target ${i + 1} host`} required value={str(r.host)} placeholder="backend.internal"
             errors={p.errors.get(`targets[${i}].host`)} disabled={p.disabled}
             onChange={(v) => { edit(i, 'host', v); }} />
-          <NumberInput label={`Target ${i + 1} port`} required integer min={1} max={65535}
+          <NumberInput label={`Target ${i + 1} port`} required integer min={1} max={65535} placeholder="8080"
             value={typeof r.port === 'number' ? r.port : undefined} errors={p.errors.get(`targets[${i}].port`)}
             disabled={p.disabled} onChange={(v) => { edit(i, 'port', v); }} />
           <NumberInput label={`Target ${i + 1} weight`} integer min={1} max={1000} placeholder="1"
@@ -93,7 +93,7 @@ export function PluginConfig(p: { plugin: string | undefined; value: Json | unde
     return m;
   }, [schema.data, p.value, p.errors]);
   if (p.plugin === undefined) {
-    return <p className="hint field-wide">Choose a plugin to configure it.</p>;
+    return null;
   }
   if (schema.isPending) {
     return <p role="status" className="field-wide">Loading the {p.plugin} schema…</p>;
@@ -147,7 +147,7 @@ function PluginsEditor(o: OverrideProps) {
   return (
     <fieldset className="nested field-wide">
       <legend>{p.label}</legend>
-      {p.hint && <p className="hint">{p.hint}</p>}
+      {p.hint && <p className="visually-hidden">{p.hint}</p>}
       {own && <ul className="field-errors">{own.map((e) => <li key={e}>{e}</li>)}</ul>}
       {refs.map((r, i) => {
         const name = str(r.name);
@@ -233,7 +233,8 @@ export function clientErrors(schema: Schema | undefined, spec: JsonObject, attem
  * with its description, default and range. Some paths use custom controls (`kind.widgets`).
  */
 export function ObjectForm(p: { kind: KindDef; id: string | undefined; spec: JsonObject;
-  onChange: (spec: JsonObject) => void; errors: Errors; disabled: boolean; attempted: boolean }) {
+  onChange: (spec: JsonObject) => void; errors: Errors; disabled: boolean; attempted: boolean;
+  leading?: ReactNode }) {
   const schema = useKindSchema(p.kind.schema);
   const merged = useMemo(() => {
     const m = new Map(p.errors);
@@ -245,12 +246,14 @@ export function ObjectForm(p: { kind: KindDef; id: string | undefined; spec: Jso
   if (schema.isPending) {
     return <p role="status">Loading the {p.kind.singular} schema…</p>;
   }
+  const leading = p.leading === undefined ? null : <div className="schema-form">{p.leading}</div>;
   if (schema.isError) {
     return (
       <>
         <p className="alert alert-error" role="alert">
           Could not load the {p.kind.singular} schema; edit the {p.kind.singular} as JSON.
         </p>
+        {leading}
         <SpecJsonEditor kind={p.kind} id={p.id} spec={p.spec} errors={p.errors} disabled={p.disabled}
           onChange={(s) => { if (s !== undefined) { p.onChange(s); } }} />
       </>
@@ -264,7 +267,7 @@ export function ObjectForm(p: { kind: KindDef; id: string | undefined; spec: Jso
   return (
     <div className="object-form">
       <SchemaForm schema={root} value={p.spec} errors={merged} disabled={p.disabled} override={override}
-        label={p.kind.singular} onChange={(v) => { p.onChange(isObject(v) ? v : {}); }} />
+        label={p.kind.singular} leading={p.leading} onChange={(v) => { p.onChange(isObject(v) ? v : {}); }} />
     </div>
   );
 }

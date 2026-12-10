@@ -26,7 +26,6 @@ export function LocalSignIn() {
   return (
     <main className="splash" id="main">
       <h1>API Gateway console</h1>
-      <p>Sign in with your console account to manage gateway configuration.</p>
       {notice !== undefined && error === undefined && <p className="alert alert-info" role="status">{notice}</p>}
       {error !== undefined && <p className="alert alert-error" role="alert">{error}</p>}
       <form className="login-form" onSubmit={submit} aria-label="Sign in">

@@ -151,6 +151,22 @@ export function description(s: Schema): string | undefined {
   return str(s.description);
 }
 
+/**
+ * Short text shown inside an empty control: `x-placeholder`, else the first example, else the default
+ * (lists one value per line). Longer guidance stays in `description`, which forms give to assistive tech only.
+ */
+export function placeholder(s: Schema): string | undefined {
+  const x = s['x-placeholder'];
+  if (typeof x === 'string') {
+    return x;
+  }
+  const shown = (v: Json | undefined): string | undefined =>
+    typeof v === 'string' || typeof v === 'number' ? String(v)
+      : Array.isArray(v) && v.length > 0 && v.every((i) => typeof i === 'string' || typeof i === 'number')
+        ? v.join('\n') : undefined;
+  return (Array.isArray(s.examples) ? shown(s.examples[0]) : undefined) ?? shown(s.default);
+}
+
 /** "global.failMode", "key[0]": the same notation the Admin API uses for field errors. */
 export function childPath(parent: string, child: string | number): string {
   if (typeof child === 'number') {

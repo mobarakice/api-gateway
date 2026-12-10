@@ -66,8 +66,20 @@ describe('publishing routes from the list', () => {
   it('needs a change set before it can stage', async () => {
     fakeApi('editor', { 'GET routes': { items: [route] } });
     renderAt('/objects/routes', '/objects/:slug', <ObjectsPage />);
-    expect(await screen.findByRole('button', { name: 'Unpublish a' })).toBeDisabled();
-    expect(screen.getByText(/Choose or create a change set/)).toBeInTheDocument();
+    const button = await screen.findByRole('button', { name: 'Unpublish a' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('title', 'Select a change set first');
+  });
+
+  it('has no intro or docs link, and filters the rows by name or column', async () => {
+    fakeApi('viewer', { 'GET routes': { items: [route, dark] } });
+    const user = userEvent.setup();
+    renderAt('/objects/routes', '/objects/:slug', <ObjectsPage />);
+    expect(await screen.findByRole('link', { name: 'a' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /How to configure/ })).not.toBeInTheDocument();
+    await user.type(screen.getByRole('searchbox', { name: 'Filter routes' }), 'D');
+    expect(screen.queryByRole('link', { name: 'a' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'd' })).toBeInTheDocument();
   });
 
   it('viewers see the status but no buttons', async () => {
@@ -79,7 +91,7 @@ describe('publishing routes from the list', () => {
 });
 
 describe('route editor', () => {
-  it('puts the Form | JSON switch first and stages Unpublish from the header', async () => {
+  it('puts the Form | JSON switch first and stages Unpublish from the actions', async () => {
     window.sessionStorage.setItem('apigw.activeChangeSet', 'cs-1');
     const api = fakeApi('editor', {
       'GET routes/a': route, 'GET changesets/cs-1': emptySet, 'PUT routes/a': { body: {} },
@@ -91,7 +103,10 @@ describe('route editor', () => {
     // The switch comes before every field, including the tenant.
     expect(json.compareDocumentPosition(screen.getByLabelText(/^Tenant/)) & Node.DOCUMENT_POSITION_FOLLOWING)
       .toBeTruthy();
-    expect(screen.getByText(/Both views edit the whole route/)).toBeInTheDocument();
+    // Hints are short placeholders; the long description is for assistive tech only.
+    expect(path).toHaveAttribute('placeholder', '/users/{id}');
+    expect(path).toHaveAccessibleDescription(/Starts with \//);
+    expect(screen.getByText(/Starts with \//)).toHaveClass('visually-hidden');
     await user.clear(path);
     await user.type(path, '/b');
     await user.click(screen.getByRole('button', { name: 'Unpublish' }));

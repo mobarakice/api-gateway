@@ -28,22 +28,19 @@ export function ObjectsPage() {
         <h1 id="page-title">{kind.label}</h1>
         {canWrite && <Link className="btn btn-primary" to={`/objects/${kind.slug}/new`}>New {kind.singular}</Link>}
       </div>
-      <p className="muted">
-        {kind.intro} Lists show the live (published) state.
-        {kind.publishable === true && ' Unpublished routes stay in the configuration, but gateways do not serve them.'}
-        {' '}<Link to={`/docs#${kind.slug}`}>How to configure {kind.label.toLowerCase()}</Link>
-      </p>
       <ProblemAlert error={list.error} />
       {list.isPending ? <Loading what={kind.label.toLowerCase()} />
         : <ObjectTable kind={kind} items={list.data?.items ?? []} canWrite={canWrite} />}
-      <div className="actions">
-        <button type="button" className="btn" disabled={cursors.length === 0}
-          onClick={() => { setCursors(cursors.slice(0, -1)); }}>Previous page</button>
-        <button type="button" className="btn" disabled={!list.data?.nextCursor}
-          onClick={() => { if (list.data?.nextCursor) { setCursors([...cursors, list.data.nextCursor]); } }}>
-          Next page
-        </button>
-      </div>
+      {(cursors.length > 0 || list.data?.nextCursor) && (
+        <div className="actions pager">
+          <button type="button" className="btn" disabled={cursors.length === 0}
+            onClick={() => { setCursors(cursors.slice(0, -1)); }}>Previous page</button>
+          <button type="button" className="btn" disabled={!list.data?.nextCursor}
+            onClick={() => { if (list.data?.nextCursor) { setCursors([...cursors, list.data.nextCursor]); } }}>
+            Next page
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -55,10 +52,14 @@ function ObjectTable({ kind, items, canWrite }: { kind: KindDef; items: StoredOb
   const stage = useStage();
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [done, setDone] = useState<string | undefined>();
+  const [query, setQuery] = useState('');
   const stagedOf = (o: StoredObject): StagedOp | undefined => cs.data?.items.find((x) => x.key === o.key);
   const published = items.filter((o) => isPublished(o.spec)).length;
-  const shown = !publishable || filter === 'all' ? items
-    : items.filter((o) => isPublished(o.spec) === (filter === 'published'));
+  const q = query.trim().toLowerCase();
+  const shown = items
+    .filter((o) => !publishable || filter === 'all' || isPublished(o.spec) === (filter === 'published'))
+    .filter((o) => q === '' || [o.id, o.tenantId ?? '', ...kind.columns.map((c) => c.value(o))]
+      .some((v) => v.toLowerCase().includes(q)));
   const toggle = (o: StoredObject) => {
     const saved = savedVersion(o, stagedOf(o));
     if (active.id === undefined || saved === undefined) {
@@ -79,75 +80,81 @@ function ObjectTable({ kind, items, canWrite }: { kind: KindDef; items: StoredOb
   const columns = kind.columns.length + 3 + (publishable ? 1 : 0) + (publishable && canWrite ? 1 : 0);
   return (
     <>
-      {publishable && (
-        <div className="toolbar">
+      <div className="toolbar">
+        {publishable && (
           <div className="segmented" role="group" aria-label="Show">
             {([['all', `All ${items.length}`], ['published', `Published ${published}`],
               ['unpublished', `Unpublished ${items.length - published}`]] as const).map(([v, label]) => (
-              <button key={v} type="button" className="btn btn-small" aria-pressed={filter === v}
+              <button key={v} type="button" className="seg" aria-pressed={filter === v}
                 onClick={() => { setFilter(v); }}>{label}</button>
             ))}
           </div>
-          {canWrite && active.id === undefined && (
-            <p className="hint">Choose or create a change set in the top bar to publish or unpublish routes.</p>
-          )}
-        </div>
-      )}
+        )}
+        <label className="visually-hidden" htmlFor="list-filter">Filter {kind.label.toLowerCase()}</label>
+        <input id="list-filter" type="search" className="search" value={query} autoComplete="off" spellCheck={false}
+          placeholder={`Filter by name${kind.columns.length > 0 ? `, ${kind.columns[0]?.label.toLowerCase() ?? ''}` : ''}…`}
+          onChange={(e) => { setQuery(e.target.value); }} />
+      </div>
       {done && (
         <p className="alert alert-success" role="status">
           {done} <Link to={`/changesets/${active.id ?? ''}`}>Review the change set</Link>.
         </p>
       )}
       <ProblemAlert error={stage.error} />
-      <table>
-        <caption className="visually-hidden">{kind.label}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            {publishable && <th scope="col">Status</th>}
-            {kind.columns.map((c) => <th scope="col" key={c.label}>{c.label}</th>)}
-            {kind.tenant && <th scope="col">Tenant</th>}
-            <th scope="col">Updated</th>
-            {publishable && canWrite && <th scope="col"><span className="visually-hidden">Actions</span></th>}
-          </tr>
-        </thead>
-        <tbody>
-          {shown.length === 0 && (
-            <tr><td colSpan={columns} className="muted">
-              {items.length === 0 ? `No ${kind.label.toLowerCase()} yet.` : `No ${filter} ${kind.label.toLowerCase()}.`}
-            </td></tr>
-          )}
-          {shown.map((o) => {
-            const staged = stagedOf(o);
-            const saved = savedVersion(o, staged);
-            const now = saved === undefined ? undefined : isPublished(saved.spec);
-            return (
-              <tr key={o.key}>
-                <th scope="row"><Link to={`/objects/${kind.slug}/${encodeURIComponent(o.id)}`}>{o.id}</Link></th>
-                {publishable && (
-                  <td>
-                    <PublishBadge live={isPublished(o.spec)} staged={now} />
-                    {staged?.action === 'DELETE' && <span className="badge badge-warn">deletion staged</span>}
-                  </td>
-                )}
-                {kind.columns.map((c) => <td key={c.label}>{c.value(o)}</td>)}
-                {kind.tenant && <td>{o.tenantId ?? ''}</td>}
-                <td><Time at={o.updatedAt} />{o.updatedBy ? ` by ${o.updatedBy}` : ''}</td>
-                {publishable && canWrite && (
-                  <td className="cell-action">
-                    <button type="button" className={now === false ? 'btn btn-small btn-ok' : 'btn btn-small btn-warn'}
-                      disabled={active.id === undefined || now === undefined || stage.isPending}
-                      aria-label={`${now === false ? 'Publish' : 'Unpublish'} ${o.id}`}
-                      onClick={() => { toggle(o); }}>
-                      {now === false ? 'Publish' : 'Unpublish'}
-                    </button>
-                  </td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="table-card">
+        <table>
+          <caption className="visually-hidden">{kind.label}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              {publishable && <th scope="col">Status</th>}
+              {kind.columns.map((c) => <th scope="col" key={c.label}>{c.label}</th>)}
+              {kind.tenant && <th scope="col">Tenant</th>}
+              <th scope="col">Updated</th>
+              {publishable && canWrite && <th scope="col"><span className="visually-hidden">Actions</span></th>}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.length === 0 && (
+              <tr><td colSpan={columns} className="muted">
+                {items.length === 0 ? `No ${kind.label.toLowerCase()} yet.`
+                  : q !== '' ? `No ${kind.label.toLowerCase()} match “${query.trim()}”.`
+                    : `No ${filter} ${kind.label.toLowerCase()}.`}
+              </td></tr>
+            )}
+            {shown.map((o) => {
+              const staged = stagedOf(o);
+              const saved = savedVersion(o, staged);
+              const now = saved === undefined ? undefined : isPublished(saved.spec);
+              return (
+                <tr key={o.key}>
+                  <th scope="row"><Link to={`/objects/${kind.slug}/${encodeURIComponent(o.id)}`}>{o.id}</Link></th>
+                  {publishable && (
+                    <td>
+                      <PublishBadge live={isPublished(o.spec)} staged={now} />
+                      {staged?.action === 'DELETE' && <span className="badge badge-warn">deletion staged</span>}
+                    </td>
+                  )}
+                  {kind.columns.map((c) => <td key={c.label}>{c.value(o)}</td>)}
+                  {kind.tenant && <td>{o.tenantId ?? ''}</td>}
+                  <td><Time at={o.updatedAt} />{o.updatedBy ? ` by ${o.updatedBy}` : ''}</td>
+                  {publishable && canWrite && (
+                    <td className="cell-action">
+                      <button type="button" className="btn btn-small btn-ghost"
+                        disabled={active.id === undefined || now === undefined || stage.isPending}
+                      title={active.id === undefined ? 'Select a change set first' : undefined}
+                        aria-label={`${now === false ? 'Publish' : 'Unpublish'} ${o.id}`}
+                        onClick={() => { toggle(o); }}>
+                        {now === false ? 'Publish' : 'Unpublish'}
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

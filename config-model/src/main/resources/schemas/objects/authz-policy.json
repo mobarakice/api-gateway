@@ -20,6 +20,7 @@
     "routes": {
       "title": "Routes",
       "description": "Route IDs; empty = all routes.",
+      "x-placeholder": "All routes",
       "type": "array",
       "items": {
         "type": "string"
@@ -53,6 +54,7 @@
       "properties": {
         "roles": {
           "title": "Roles",
+          "x-placeholder": "admin",
           "type": "array",
           "items": {
             "type": "string"
@@ -61,6 +63,7 @@
         "consumers": {
           "title": "Consumers",
           "description": "Consumer IDs.",
+          "x-placeholder": "mobile-app",
           "type": "array",
           "items": {
             "type": "string"

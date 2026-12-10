@@ -8,11 +8,13 @@
   "properties": {
     "username": {
       "title": "Username",
+      "x-placeholder": "jane",
       "type": "string"
     },
     "roles": {
       "title": "Roles",
       "description": "Role names for RBAC.",
+      "x-placeholder": "reader",
       "type": "array",
       "items": {
         "type": "string"

@@ -42,7 +42,7 @@ function StageBanner({ canWrite, role }: { canWrite: boolean; role: string | und
   if (active.id === undefined || cs.isError) {
     return (
       <div className="alert alert-info">
-        <p>Edits are staged in a change set and go live only when it is published.</p>
+        <p>Select or create a change set to edit.</p>
         <button type="button" className="btn btn-small" onClick={() => { setOpen(true); }}>New change set</button>
         <NewChangeSetDialog open={open} onClose={() => { setOpen(false); }} />
       </div>
@@ -196,21 +196,54 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; stagedOp:
   };
   const disabled = !canWrite || active.id === undefined || stage.isPending;
   const fieldErrors = stage.error instanceof ApiError && (stage.error.problem.errors?.length ?? 0) > 0;
+  // Name and tenant sit in the same grid as the spec's fields.
+  const idFields = (
+    <>
+      {p.isNew && !fromJwt && kind.idIsPlugin === true && (
+        <GlobalPluginIdSelect collection={kind.collection} value={newId} errors={errors.get('id')}
+          disabled={disabled} onChange={(v) => { setNewId(v); setSpec({}); }} />
+      )}
+      {p.isNew && !fromJwt && kind.idIsPlugin !== true && (
+        <TextInput label="Name" required value={newId} errors={errors.get('id')} placeholder="e.g. orders-api"
+          disabled={disabled} maxLength={128} onChange={setNewId}
+          hint="Unique within this collection; it cannot be changed later." />
+      )}
+      {kind.tenant && (
+        <TextInput label="Tenant" value={tenantId} errors={errors.get('tenantId')} disabled={disabled}
+          placeholder="Optional" hint="Tenant-scoped objects are isolated from other tenants."
+          onChange={setTenantId} />
+      )}
+    </>
+  );
   return (
     <>
       <div className="object-bar">
         {publishable && <PublishBadge live={isPublished(live.spec)} staged={savedPublished} />}
         {live && (
           <span className="muted">
-            Live revision {live.revision}, updated <Time at={live.updatedAt} />
-            {live.updatedBy ? ` by ${live.updatedBy}` : ''}.
+            Updated <Time at={live.updatedAt} />{live.updatedBy ? ` by ${live.updatedBy}` : ''}
           </span>
         )}
-        {publishable && canWrite && savedPublished !== undefined && (
-          <button type="button" className={savedPublished ? 'btn btn-warn' : 'btn btn-ok'}
-            disabled={disabled || jsonInvalid} onClick={togglePublished}>
-            {savedPublished ? 'Unpublish' : 'Publish'}
-          </button>
+        {!fromJwt && (
+          <div className="segmented" role="group" aria-label="Edit as">
+            <button type="button" className="seg" aria-pressed={view === 'form'}
+              onClick={() => {
+                if (jsonInvalid) {
+                  setSwitchRefused(true);
+                  return;
+                }
+                setView('form');
+              }}>Form</button>
+            <button type="button" className="seg" aria-pressed={view === 'json'}
+              onClick={() => {
+                setSwitchRefused(false);
+                if (view !== 'json') {
+                  setJsonRaw(docValue(kind, { id, tenantId, spec }));
+                  setJsonId(id);
+                }
+                setView('json');
+              }}>JSON</button>
+          </div>
         )}
       </div>
       <StageBanner canWrite={canWrite} role={me.data?.role} />
@@ -228,61 +261,26 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; stagedOp:
         </p>
       )}
       <form onSubmit={submit} noValidate>
-        {!fromJwt && (
-          <div className="editor-tabs">
-            <div className="tabs" role="group" aria-label="Edit as">
-              <button type="button" className="tab" aria-pressed={view === 'form'}
-                onClick={() => {
-                  if (jsonInvalid) {
-                    setSwitchRefused(true);
-                    return;
-                  }
-                  setView('form');
-                }}>Form</button>
-              <button type="button" className="tab" aria-pressed={view === 'json'}
-                onClick={() => {
-                  setSwitchRefused(false);
-                  if (view !== 'json') {
-                    setJsonRaw(docValue(kind, { id, tenantId, spec }));
-                    setJsonId(id);
-                  }
-                  setView('json');
-                }}>JSON</button>
-            </div>
-            <p className="hint">
-              Both views edit the whole {kind.singular}{kind.tenant ? ': name, tenant and settings' : ': name and settings'}.
-            </p>
-          </div>
-        )}
         {switchRefused && jsonInvalid && (
           <p className="alert alert-warn" role="alert">Fix the JSON before switching to the form.</p>
         )}
-        {fromJwt && (
-          <JwtRevokeInput disabled={disabled} errors={errors.get('token') ?? (jwtError ? [jwtError] : undefined)}
-            onChange={(d, err) => {
-              setNewId(d?.id);
-              setSpec(d?.spec ?? {});
-              setJwtError(err);
-              setLocalErrors(new Map());
-              setDone(undefined);
-            }} />
-        )}
-        {view === 'form' && p.isNew && !fromJwt && kind.idIsPlugin === true && (
-          <GlobalPluginIdSelect collection={kind.collection} value={newId} errors={errors.get('id')}
-            disabled={disabled} onChange={(v) => { setNewId(v); setSpec({}); }} />
-        )}
-        {view === 'form' && p.isNew && !fromJwt && kind.idIsPlugin !== true && (
-          <TextInput label="Name" required value={newId} errors={errors.get('id')}
-            disabled={disabled} maxLength={128} onChange={setNewId}
-            hint="Unique within this collection; it cannot be changed later." />
-        )}
-        {view === 'form' && kind.tenant && (
-          <TextInput label="Tenant" value={tenantId} errors={errors.get('tenantId')} disabled={disabled}
-            hint="Optional. Tenant-scoped objects are isolated from other tenants." onChange={setTenantId} />
-        )}
-        {!fromJwt && view === 'form' && (
-          <ObjectForm kind={kind} id={id} spec={spec} errors={errors} disabled={disabled} attempted={attempted}
-            onChange={(s) => { setSpec(s); setDone(undefined); }} />
+        {view === 'form' && (
+          <div className="card">
+            {fromJwt && (
+              <JwtRevokeInput disabled={disabled} errors={errors.get('token') ?? (jwtError ? [jwtError] : undefined)}
+                onChange={(d, err) => {
+                  setNewId(d?.id);
+                  setSpec(d?.spec ?? {});
+                  setJwtError(err);
+                  setLocalErrors(new Map());
+                  setDone(undefined);
+                }} />
+            )}
+            {fromJwt ? (kind.tenant && <div className="schema-form">{idFields}</div>) : (
+              <ObjectForm kind={kind} id={id} spec={spec} errors={errors} disabled={disabled} attempted={attempted}
+                leading={idFields} onChange={(s) => { setSpec(s); setDone(undefined); }} />
+            )}
+          </div>
         )}
         {!fromJwt && view === 'json' && (
           <ObjectJsonEditor kind={kind} isNew={p.isNew} value={jsonRaw} errors={errors} disabled={disabled}
@@ -305,10 +303,17 @@ function EditorForm(p: EditorProps & { live: StoredObject | undefined; stagedOp:
             }} />
         )}
         {canWrite && (
-          <div className="actions">
+          <div className="actions form-actions">
             <button type="submit" className="btn btn-primary" disabled={disabled}>Stage {kind.singular}</button>
+            <Link className="btn" to={`/objects/${kind.slug}`}>Cancel</Link>
+            <span className="spacer" />
+            {publishable && savedPublished !== undefined && (
+              <button type="button" className="btn" disabled={disabled || jsonInvalid} onClick={togglePublished}>
+                {savedPublished ? 'Unpublish' : 'Publish'}
+              </button>
+            )}
             {!p.isNew && live && (
-              <button type="button" className="btn btn-danger" disabled={disabled}
+              <button type="button" className="btn btn-danger-ghost" disabled={disabled}
                 onClick={() => { setConfirmDelete(true); }}>Stage deletion</button>
             )}
           </div>
@@ -339,7 +344,9 @@ export function ObjectPage() {
   const apiPath = isNew ? undefined : `${kind.collection}/${encodeURIComponent(id)}`;
   return (
     <section aria-labelledby="page-title">
-      <p className="crumbs"><Link to={`/objects/${kind.slug}`}>{kind.label}</Link></p>
+      <p className="crumbs">
+        <Link to={`/objects/${kind.slug}`}><span aria-hidden="true">‹ </span>{kind.label}</Link>
+      </p>
       <h1 id="page-title">{isNew ? `New ${kind.singular}` : `${kind.singular[0]?.toUpperCase() ?? ''}${kind.singular.slice(1)} ${id}`}</h1>
       <ObjectEditor key={`${kind.slug}/${id ?? ''}`} kind={kind} apiPath={apiPath} isNew={isNew} id={id}
         key_={isNew ? undefined : `${kind.collection}/${id}`}
