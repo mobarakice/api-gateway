@@ -24,6 +24,18 @@ describe('the whole-object JSON view', () => {
     expect([...validate(s, { id: 'a', spec: { bogus: 1 } }).keys()]).toEqual(expect.arrayContaining(['spec.bogus']));
   });
 
+  it('resolves $refs in the wrapped schema after the spec schema was validated on its own', () => {
+    if (routes === undefined) {
+      throw new Error('no routes kind');
+    }
+    // The form validates the spec schema (with its $id) first; the JSON view then wraps the same subschemas.
+    const own = { ...spec, $id: 'https://apigw.local/schemas/objects/route.json',
+      properties: { path: { type: 'string' }, plugins: { type: 'array', items: { $ref: '#/$defs/t' } } } };
+    expect(validate(own, { path: '/a', plugins: [{}] }).size).toBe(0);
+    const s = objectSchema(routes, own, false);
+    expect(validate(s, { id: 'a', spec: { path: '/a', plugins: [{}] } }).size).toBe(0);
+  });
+
   it('leaves the tenant out for kinds without one', () => {
     if (globals === undefined) {
       throw new Error('no global plugins kind');

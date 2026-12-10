@@ -40,7 +40,10 @@ function message(u: OutputUnit): { path: string; text: string } {
 export function validate(schema: Schema, value: Json | undefined): Map<string, string[]> {
   let v = cache.get(schema);
   if (v === undefined) {
-    v = new Validator(schema, '2020-12', false);
+    // The validator stamps resolved $ref URIs onto the schema objects it is given (under the document's $id).
+    // Callers reuse subschemas in other documents (the JSON view wraps the spec schema without its $id), so each
+    // validator gets its own copy: structuredClone drops those non-enumerable stamps.
+    v = new Validator(structuredClone(schema), '2020-12', false);
     cache.set(schema, v);
   }
   const result = v.validate(value === undefined ? {} : value);
