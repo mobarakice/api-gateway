@@ -20,7 +20,9 @@ public record CompiledSettings(List<Cidr> trustedProxies, Set<String> strippedHe
             "x-forwarded-port", "forwarded", "x-request-id",
             // Identity headers: set only by authentication plugins, so a client can never spoof them,
             // whatever settings.stripRequestHeaders says.
-            "x-consumer-id", "x-consumer-username", "x-tenant-id", "x-authenticated-user", "x-credential-identifier");
+            "x-consumer-id", "x-consumer-username", "x-tenant-id", "x-authenticated-user", "x-credential-identifier",
+            // Set only by bitmap-auth (ADR 0030).
+            "x-user-id", "x-session-id", "x-role-id");
 
     public CompiledSettings {
         trustedProxies = List.copyOf(trustedProxies);

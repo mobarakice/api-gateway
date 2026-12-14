@@ -4,6 +4,7 @@ import apigw.core.snapshot.Snapshot;
 import apigw.core.snapshot.SnapshotHolder;
 import apigw.observability.logging.LogLine;
 import apigw.observability.metrics.MetricRegistry;
+import apigw.plugins.bitmapauth.BitmapAuthService;
 import apigw.plugins.cache.ResponseCache;
 import apigw.plugins.redis.RedisClient;
 
@@ -41,5 +42,27 @@ final class RuntimeGauges {
                     () -> redis.commandsOkNanos() / 1e9);
             m.gauge("gw_redis_connected", "1 when the Redis connection is ready.", () -> redis.ready() ? 1 : 0);
         }
+    }
+
+    /** bitmap-auth decisions and permission-service fallback (ADR 0030). Labels are fixed sets, never paths. */
+    static void registerBitmapAuth(MetricRegistry m, BitmapAuthService s) {
+        String decisions = "bitmap-auth decisions by result and by what decided (redis, service, cache, none).";
+        for (int r = 0; r < BitmapAuthService.RESULTS.size(); r++) {
+            for (int src = 0; src < BitmapAuthService.SOURCES.size(); src++) {
+                int result = r;
+                int source = src;
+                m.counterFn("gw_bitmap_auth_decisions_total", decisions, () -> s.decisions(result, source),
+                        "result", BitmapAuthService.RESULTS.get(r), "source", BitmapAuthService.SOURCES.get(src));
+            }
+        }
+        String calls = "bitmap-auth permission-service calls (ok, failed, rejected by the breaker, saturated).";
+        for (int c = 0; c < BitmapAuthService.CALL_RESULTS.size(); c++) {
+            int call = c;
+            m.counterFn("gw_bitmap_auth_service_calls_total", calls, () -> s.serviceCalls(call), "result",
+                    BitmapAuthService.CALL_RESULTS.get(c));
+        }
+        m.gauge("gw_bitmap_auth_service_breaker_open", "1 while the permission-service breaker is open or half-open.",
+                () -> s.breakerOpen() ? 1 : 0);
+        m.gauge("gw_bitmap_auth_service_inflight", "Permission-service calls in flight.", s::serviceInFlight);
     }
 }

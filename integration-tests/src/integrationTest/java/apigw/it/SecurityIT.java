@@ -199,10 +199,14 @@ class SecurityIT {
                 String t = sign(header(alg[0], alg[1]), claims(iss, ""), alg[0], key);
                 secrets.add(t);
                 HttpResponse<String> r = get(http, "/oidc", "authorization", "Bearer " + t,
-                        "x-authenticated-user", "spoofed-admin");
+                        "x-authenticated-user", "spoofed-admin", "x-user-id", "1", "x-session-id", "s",
+                        "x-role-id", "0");
                 assertThat(r.statusCode()).as(alg[0] + " " + r.body()).isEqualTo(200);
-                assertThat(new JsonObject(r.body()).getJsonObject("headers").getString("x-authenticated-user"))
-                        .isEqualTo("it-user");
+                JsonObject up = new JsonObject(r.body()).getJsonObject("headers");
+                assertThat(up.getString("x-authenticated-user")).isEqualTo("it-user");
+                // bitmap-auth identity headers (ADR 0030) are stripped even where that plugin is not attached.
+                assertThat(up.containsKey("x-user-id") || up.containsKey("x-session-id") || up.containsKey("x-role-id"))
+                        .isFalse();
             }
             // Rejections: alg confusion, none, expired, wrong audience, wrong issuer, revoked, no role.
             long now = System.currentTimeMillis() / 1000;

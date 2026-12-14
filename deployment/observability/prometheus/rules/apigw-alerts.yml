@@ -62,6 +62,15 @@ groups:
           description: "{{ $value }} event loop(s) on {{ $labels.instance }} reject requests to {{ $labels.upstream }} with 503."
           runbook: docs/operations/observability.md#gatewaycircuitbreakeropen
 
+      - alert: GatewayBitmapAuthBreakerOpen
+        expr: max by (job, instance) (gw_bitmap_auth_service_breaker_open) > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "bitmap-auth permission service breaker open on {{ $labels.instance }}"
+          description: "Redis could not decide and the permission service is failing: bitmap-auth routes on {{ $labels.instance }} answer 503."
+          runbook: docs/operations/observability.md#gatewaybitmapauthbreakeropen
+
   - name: apigw-gateway-saturation
     rules:
       - alert: GatewayCpuSaturated

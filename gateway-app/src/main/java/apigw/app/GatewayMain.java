@@ -19,6 +19,9 @@ import apigw.core.snapshot.SnapshotCompiler;
 import apigw.core.snapshot.SnapshotHolder;
 import apigw.core.plugin.PluginServices;
 import apigw.plugins.BuiltinPlugins;
+import apigw.plugins.bitmapauth.BitmapAuthService;
+import apigw.plugins.bitmapauth.PermissionServiceClient;
+import apigw.plugins.bitmapauth.RedisBitmapStore;
 import apigw.plugins.cache.ResponseCache;
 import apigw.plugins.ratelimit.RateLimitStore;
 import apigw.plugins.redis.RedisClient;
@@ -81,6 +84,9 @@ public final class GatewayMain {
         Optional<RedisClient.Settings> redisSettings;
         long cacheBytes;
         long rateLimitKeys;
+        Optional<PermissionServiceClient.Settings> permissionService;
+        BitmapAuthService.FallbackSettings bitmapFallback;
+        long bitmapKeys;
         TelemetryConfig telemetryConfig;
         try {
             config = BootstrapConfig.fromEnvironment(env);
@@ -88,6 +94,9 @@ public final class GatewayMain {
             redisSettings = RedisEnv.settings(env);
             cacheBytes = RedisEnv.number(env, "GW_CACHE_MAX_BYTES", 64L << 20);
             rateLimitKeys = RedisEnv.number(env, "GW_RATELIMIT_MAX_KEYS", 200_000);
+            permissionService = BitmapAuthEnv.service(env);
+            bitmapFallback = BitmapAuthEnv.fallback(env);
+            bitmapKeys = BitmapAuthEnv.maxEntries(env);
         } catch (IllegalArgumentException e) {
             LOG.error("invalid startup configuration: {}", e.getMessage());
             System.exit(2);
@@ -115,12 +124,20 @@ public final class GatewayMain {
                 () -> LOG.info("tracing off (GW_TRACING_ENDPOINT not set); inbound trace context passes through"));
         GatewayTelemetry telemetry = new GatewayTelemetry(metrics, telemetryConfig.accessLog(), tracer);
         ResponseCache cache = new ResponseCache(cacheBytes, redis);
+        // bitmap-auth (ADR 0030): Redis bitmaps; the permission service only when Redis fails.
+        PermissionServiceClient permissions = permissionService.map(p -> new PermissionServiceClient(vertx, p))
+                .orElse(null);
+        permissionService.ifPresent(p -> LOG.info("bitmap-auth permission service {}", p));
+        BitmapAuthService bitmapAuth = new BitmapAuthService(redis == null ? null : new RedisBitmapStore(redis),
+                permissions, bitmapFallback, bitmapKeys);
         PluginServices services = new PluginServices(Map.of(
                 OidcKeySources.class, new OidcKeySources(vertx, Duration.ofSeconds(5)),
                 RateLimitStore.class, new RateLimitStore(rateLimitKeys, redis),
                 ResponseCache.class, cache,
+                BitmapAuthService.class, bitmapAuth,
                 RouteTelemetryFactory.class, telemetry));
         RuntimeGauges.register(metrics, snapshots, readiness, cache, redis);
+        RuntimeGauges.registerBitmapAuth(metrics, bitmapAuth);
         SnapshotCompiler compiler = new SnapshotCompiler(BuiltinPlugins.registry(), services, Clock.systemUTC());
         // Process-wide upstream services: SSRF-checked DNS and active health probes (ADR 0015, 0017).
         Upstreams upstreams = Upstreams.create(vertx);

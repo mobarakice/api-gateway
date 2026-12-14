@@ -57,6 +57,23 @@ tests:
               description: "2 event loop(s) on gw-1 reject requests to orders with 503."
               runbook: docs/operations/observability.md#gatewaycircuitbreakeropen
 
+  - name: bitmap-auth permission service breaker
+    interval: 1m
+    input_series:
+      - series: 'gw_bitmap_auth_service_breaker_open{job="apigw-gateway",instance="gw-1"}'
+        values: '0 0 1 1 1 1'
+      - series: 'gw_bitmap_auth_service_breaker_open{job="apigw-gateway",instance="gw-2"}'
+        values: '0 1 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: GatewayBitmapAuthBreakerOpen
+        exp_alerts:
+          - exp_labels: {severity: critical, job: apigw-gateway, instance: gw-1}
+            exp_annotations:
+              summary: "bitmap-auth permission service breaker open on gw-1"
+              description: "Redis could not decide and the permission service is failing: bitmap-auth routes on gw-1 answer 503."
+              runbook: docs/operations/observability.md#gatewaybitmapauthbreakeropen
+
   - name: a gateway behind the fleet on revision
     interval: 1m
     input_series:

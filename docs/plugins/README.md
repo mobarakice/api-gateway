@@ -12,6 +12,7 @@ Within a phase, a higher priority runs first.
 | [`request-size-limit`](request-size-limit.md) | Per-route body cap | ACCESS | 2900 | no |
 | [`jwt`](jwt.md) | Bearer JWT / OIDC authentication | ACCESS | 2100 | yes |
 | [`key-auth`](key-auth.md) | API key authentication | ACCESS | 2050 | yes |
+| [`bitmap-auth`](bitmap-auth.md) | Redis permission bitmaps, permission-service fallback | ACCESS | 1050 | no |
 | [`authz`](authz.md) | RBAC / ABAC policies | ACCESS | 1000 | no |
 | [`rate-limit`](rate-limit.md) | Local or Redis-backed limits | ACCESS | 900 | no |
 | [`cache`](cache.md) | Response cache (L1 memory, L2 Redis) | BEFORE_PROXY, LOG | 500 | no |

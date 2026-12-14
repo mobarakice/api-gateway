@@ -77,6 +77,15 @@ status class
 | `gw_redis_command_seconds_total` | counter | –                                           | Total time of successful Redis commands (mean = this / ok count)  |
 | `gw_redis_connected`             | gauge   | –                                           | 1 while the Redis connection is up                                |
 
+`bitmap-auth` ([plugin page](../plugins/bitmap-auth.md), ADR 0030):
+
+| Metric                                | Type    | Labels                                                                                                         | Meaning                                                                |
+|---------------------------------------|---------|----------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
+| `gw_bitmap_auth_decisions_total`      | counter | `result` = `allow`, `deny`, `unauthenticated`, `unavailable`; `source` = `redis`, `service`, `cache`, `none` | Decisions and what made them. `source="service"` means Redis had failed |
+| `gw_bitmap_auth_service_calls_total`  | counter | `result` = `ok`, `failed`, `rejected`, `saturated`                                                             | Permission-service calls; `rejected` = breaker open, `saturated` = in-flight cap |
+| `gw_bitmap_auth_service_breaker_open` | gauge   | –                                                                                                              | 1 while the permission-service breaker is open or half-open            |
+| `gw_bitmap_auth_service_inflight`     | gauge   | –                                                                                                              | Permission-service calls in flight                                     |
+
 ### Configuration (gateway)
 
 | Metric                                                          | Type               | Labels  | Meaning                                                                                                                                                               |
@@ -184,6 +193,21 @@ Some upstream targets have open breakers and are getting no traffic. Check the h
 
 - Breakers half-open and close by themselves after the configured cool-down. No action is needed once the upstream
   recovers.
+
+### GatewayBitmapAuthBreakerOpen
+
+On one gateway, the `bitmap-auth` permission-service breaker has been open for a minute. Redis could not
+decide (it is down, timing out, or refusing the gateway's ACL user), so requests fell back to the service, and
+the service failed too. Every request on a `bitmap-auth` route of that gateway gets 503 until one of them recovers.
+
+- Check Redis first: `gw_redis_connected`, `gw_redis_commands_total{result="failed"}`, and the gateway log line
+  `bitmap-auth redis unavailable`. An ACL change that removed `+getbit`, `+hget` or `+evalsha`, or the
+  `role:*` / `user:*` key patterns, looks like an outage.
+- Then the service: `gw_bitmap_auth_service_calls_total{result="failed"}`, its own health, and whether the
+  gateway can reach `GW_BITMAP_AUTH_SERVICE_URL` (NetworkPolicy, TLS trust, token).
+- The breaker sends trial calls after `GW_BITMAP_AUTH_BREAKER_OPEN_MS` and closes by itself when they
+  succeed. Once Redis answers again, it decides on its own and the breaker no longer matters.
+- Do not "fix" this by removing the plugin from routes: that opens them to every authenticated user.
 
 ### GatewayCpuSaturated
 

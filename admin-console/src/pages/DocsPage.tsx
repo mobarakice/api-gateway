@@ -172,7 +172,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: 'plugins', title: 'Plugins', group: 'Configure',
-    keywords: 'plugin chain jwt key-auth authz ip-restriction uri-blocker header-blocker headers request-transform cache',
+    keywords: 'plugin chain jwt key-auth authz bitmap-auth permission bitmap ip-restriction uri-blocker header-blocker headers request-transform cache',
     body: (
       <>
         <p>Attach a plugin to a route, a service, a consumer, or every route (<Link to="/objects/global-plugins">global
@@ -186,6 +186,7 @@ const TOPICS: Topic[] = [
             <tbody>
               <tr><td>Authenticate callers</td><td>jwt, key-auth</td></tr>
               <tr><td>Allow or deny by role, subject or claim</td><td>authz, with authorization policies</td></tr>
+              <tr><td>Check permissions your auth service keeps in Redis</td><td>bitmap-auth, after jwt</td></tr>
               <tr><td>Block IPs, paths or headers</td><td>ip-restriction, uri-blocker, header-blocker</td></tr>
               <tr><td>Change requests</td><td>headers, request-transform, request-size-limit</td></tr>
               <tr><td>Browsers, load and speed</td><td>cors, rate-limit, cache</td></tr>

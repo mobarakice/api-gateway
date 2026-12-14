@@ -1,9 +1,6 @@
 package apigw.plugins.ratelimit;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
+import apigw.plugins.redis.RedisScript;
 
 /**
  * Lua scripts that take up to {@code requested} units of quota atomically in Redis (ADR 0018). Each
@@ -83,21 +80,16 @@ final class RedisScripts {
     private RedisScripts() {
     }
 
-    static String script(Algorithm a) {
-        return switch (a) {
-            case TOKEN_BUCKET -> TOKEN_BUCKET;
-            case FIXED_WINDOW -> FIXED_WINDOW;
-            case SLIDING_WINDOW -> SLIDING_WINDOW;
-        };
-    }
+    private static final RedisScript TOKEN_BUCKET_SCRIPT = RedisScript.of(TOKEN_BUCKET);
+    private static final RedisScript FIXED_WINDOW_SCRIPT = RedisScript.of(FIXED_WINDOW);
+    private static final RedisScript SLIDING_WINDOW_SCRIPT = RedisScript.of(SLIDING_WINDOW);
 
-    /** SHA-1 of the script text, as Redis computes it for EVALSHA (JDK digest; not a security use). */
-    static String sha1(String script) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1")
-                    .digest(script.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-1 unavailable", e);
-        }
+    /** The script with its precomputed EVALSHA digest. */
+    static RedisScript script(Algorithm a) {
+        return switch (a) {
+            case TOKEN_BUCKET -> TOKEN_BUCKET_SCRIPT;
+            case FIXED_WINDOW -> FIXED_WINDOW_SCRIPT;
+            case SLIDING_WINDOW -> SLIDING_WINDOW_SCRIPT;
+        };
     }
 }

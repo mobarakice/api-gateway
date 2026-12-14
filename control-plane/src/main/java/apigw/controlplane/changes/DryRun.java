@@ -10,6 +10,7 @@ import apigw.model.ConfigError;
 import apigw.model.ConfigException;
 import apigw.model.GatewayConfig;
 import apigw.plugins.BuiltinPlugins;
+import apigw.plugins.bitmapauth.BitmapAuthService;
 import apigw.plugins.cache.ResponseCache;
 import apigw.plugins.jwt.OidcKeySources;
 import apigw.plugins.ratelimit.RateLimitStore;
@@ -37,6 +38,7 @@ public final class DryRun {
                 ValidationOnly.class, ValidationOnly.INSTANCE,
                 OidcKeySources.class, OidcKeySources.validationOnly(vertx),
                 RateLimitStore.class, new RateLimitStore(1_000, null),
+                BitmapAuthService.class, BitmapAuthService.validationOnly(),
                 ResponseCache.class, new ResponseCache(1L << 20, null)));
         this.compiler = new SnapshotCompiler(BuiltinPlugins.registry(), services, clock);
     }

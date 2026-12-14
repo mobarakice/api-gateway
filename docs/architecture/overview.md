@@ -4,11 +4,12 @@
 
 | Deployable | Form | Talks to |
 |---|---|---|
-| Gateway (data plane) | Native binary, Linux container | Clients, upstreams, etcd (read-only on config; writes its own `nodes/` key), Redis, OIDC/JWKS and OTLP collector (all three optional) |
+| Gateway (data plane) | Native binary, Linux container | Clients, upstreams, etcd (read-only on config; writes its own `nodes/` key), Redis, OIDC/JWKS, OTLP collector and the `bitmap-auth` permission service (all optional) |
 | Control plane (Admin API) | Native preferred, JVM fallback | etcd (write role), OIDC provider (JWKS), audit file (optional) |
 | Admin console | Static assets served by a minimal non-root static server | Admin API and OIDC provider (sign-in), over HTTPS |
 | etcd | 3-node cluster, TLS + auth | — |
-| Redis | Optional | Gateway only (global rate limits, L2 cache) |
+| Redis | Optional | Gateway only (global rate limits, L2 cache, `bitmap-auth` bitmaps) |
+| Permission service | Optional, owned by the auth service | Gateway only: `bitmap-auth` fallback when Redis fails (ADR 0030) |
 
 ```mermaid
 flowchart LR
@@ -19,6 +20,7 @@ flowchart LR
   gw1 -.->|watch, heartbeat| etcd[(etcd cluster)]
   gw2 -.-> etcd
   gw1 -.->|opt-in, timeout| redis[(Redis)]
+  gw1 -.->|bitmap-auth fallback, breaker| perms[(Permission service)]
   admin([Admins]) --> console[Admin console]
   console -->|HTTPS + OIDC token| cp[Control plane / Admin API]
   cp -->|txn, write role| etcd
@@ -108,6 +110,7 @@ sequenceDiagram
 | JWKS / OIDC discovery refresh | Async `HttpClient` and timers on one context | Off the hot path; unknown-`kid` refresh rate limited |
 | Active health checks | Timers and async client on one context per process | Verdicts shared with all event loops |
 | Redis client | Own RESP2 client, one connection on one context | Timeout + fail-open/closed on every call |
+| Permission-service client (`bitmap-auth`) | Async `HttpClient` from the request's event loop | Only when Redis fails; deadline, breaker, in-flight cap (ADR 0030) |
 | Metrics scrape | Vert.x worker pool | Rendered off the event loop |
 | Logging | Caller renders; one `gw-log-writer` daemon drains a bounded queue | Drops (and counts) instead of blocking when full |
 | Trace export | One `gw-trace-exporter` thread | Bounded queue; drops and counts |
@@ -167,3 +170,4 @@ JVM vs native report) is not started.
 | [0027](../adr/0027-request-pattern-matching.md) | Pattern matching in the request path: uri-blocker, header-blocker, regex rewrite (RE2J) | Accepted |
 | [0028](../adr/0028-schema-driven-console.md) | Schema-driven console: object schemas, compact forms, JSON editor (CodeMirror 6) | Accepted |
 | [0029](../adr/0029-route-publish-dashboard-docs.md) | Route publish state (`enabled`), dashboard summary endpoint, in-console docs | Accepted |
+| [0030](../adr/0030-bitmap-auth-and-service-fallback.md) | `bitmap-auth`: Redis permission bitmaps, permission-service fallback; amends invariant 2 | Accepted |

@@ -12,9 +12,13 @@ import apigw.core.snapshot.CompiledRoute;
 import apigw.core.snapshot.Snapshot;
 import apigw.core.snapshot.SnapshotCompiler;
 import apigw.model.ConfigDecoder;
+import apigw.core.auth.Attributes;
 import apigw.plugins.BuiltinPlugins;
+import apigw.plugins.bitmapauth.BitmapAuthService;
+import apigw.plugins.bitmapauth.BitmapStore;
 import apigw.plugins.cache.ResponseCache;
 import apigw.plugins.ratelimit.RateLimitStore;
+import io.vertx.core.Future;
 import io.vertx.core.MultiMap;
 import io.vertx.core.buffer.Buffer;
 import io.vertx.core.http.HttpMethod;
@@ -22,7 +26,9 @@ import io.vertx.core.http.HttpServerRequest;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -43,6 +49,10 @@ import org.openjdk.jmh.annotations.Warmup;
  * they let through (every rule evaluated), and a request-transform regex rewrite (ADR 0027). The exchange
  * is a minimal stand-in whose request is a JDK dynamic proxy: each request accessor costs a reflective
  * dispatch, so these numbers are an upper bound for the plugin logic itself.
+ *
+ * <p>{@code bitmapAuthAllowWarm}: the {@code bitmap-auth} CPU path with the permission ID cached (claims,
+ * permission-key memo, three chunk keys rendered, store futures composed) against an in-memory store whose
+ * futures are already complete, so no Redis I/O is measured (ADR 0030).
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
@@ -67,6 +77,8 @@ public class TrafficBenchmark {
     private RequestPlugin uriBlocker;
     private RequestPlugin headerBlocker;
     private RequestPlugin regexRewrite;
+    private BenchExchange baEx;
+    private RequestPlugin bitmapAuth;
 
     @Setup(Level.Trial)
     public void setUp() throws Exception {
@@ -93,10 +105,14 @@ public class TrafficBenchmark {
                 + "{\"header\":\"x-env\",\"prefix\":\"staging-\"}]}}]},"
                 + "{\"id\":\"rx\",\"path\":\"/rx\",\"serviceId\":\"s\",\"plugins\":[{\"name\":\"request-transform\","
                 + "\"config\":{\"path\":{\"regex\":{\"pattern\":\"^/rx/v1/([a-z]+)/([0-9]+)$\","
-                + "\"replacement\":\"/svc/$1/items/$2\"}}}}]}]}";
+                + "\"replacement\":\"/svc/$1/items/$2\"}}}}]},"
+                + "{\"id\":\"ba\",\"path\":\"/api/orders/{id}\",\"match\":\"template\",\"serviceId\":\"s\","
+                + "\"plugins\":[{\"name\":\"bitmap-auth\"}]}]}";
         Snapshot snap = new SnapshotCompiler(BuiltinPlugins.registry(), new PluginServices(Map.of(
                 RateLimitStore.class, new RateLimitStore(10_000, null),
-                ResponseCache.class, new ResponseCache(16L << 20, null))), Clock.systemUTC())
+                ResponseCache.class, new ResponseCache(16L << 20, null),
+                BitmapAuthService.class, new BitmapAuthService(new MemoryBitmaps(), null,
+                        BitmapAuthService.FallbackSettings.DEFAULT, 10_000))), Clock.systemUTC())
                 .compile(ConfigDecoder.decode(json.getBytes(StandardCharsets.UTF_8)));
         ipEx = new BenchExchange(snap, route(snap, "/ip/x"), "10.1.2.3", "/ip/x", null, Map.of());
         corsEx = new BenchExchange(snap, route(snap, "/cors/x"), "10.1.2.3", "/cors/x", null,
@@ -133,6 +149,18 @@ public class TrafficBenchmark {
         cacheEx.tap.onEnd();
         if (cache.onRequest(cacheEx) != Outcome.STOP || cacheEx.served != 200) {
             throw new IllegalStateException("cache did not hit");
+        }
+        baEx = new BenchExchange(snap, route(snap, "/api/orders/123"), "10.1.2.3", "/api/orders/123", null,
+                Map.of());
+        Map<String, List<String>> claims = Map.of("uid", List.of("12345"), "sid", List.of("6f1c2d3e-session"),
+                "roleId", List.of("2"));
+        Attributes attrs = name -> claims.getOrDefault(name, List.of());
+        baEx.principal = new Principal("12345", null, null, Set.of(), attrs, "jwt", "auth-service");
+        bitmapAuth = baEx.route().requestChain()[0];
+        bitmapAuth.onRequest(baEx); // caches the permission ID
+        if (bitmapAuth.onRequest(baEx) != Outcome.PENDING || baEx.resumed != 2
+                || !"12345".equals(baEx.upstreamHeaders().get("x-user-id"))) {
+            throw new IllegalStateException("bitmap-auth did not allow the benchmark request");
         }
         if (ip.onRequest(ipEx) != Outcome.CONTINUE || rateLimit.onRequest(rlEx) != Outcome.CONTINUE) {
             throw new IllegalStateException("plugin did not admit the benchmark request");
@@ -186,6 +214,34 @@ public class TrafficBenchmark {
         return rxEx.rewritten;
     }
 
+    @Benchmark
+    public int bitmapAuthAllowWarm() {
+        bitmapAuth.onRequest(baEx);
+        return baEx.resumed;
+    }
+
+    /** Bitmaps in memory: GET /api/orders/{id} is bit 16, granted to role 2. Futures are already complete. */
+    static final class MemoryBitmaps implements BitmapStore {
+        private static final Future<Long> SIXTEEN = Future.succeededFuture(16L);
+        private static final Future<Boolean> YES = Future.succeededFuture(true);
+        private static final Future<Boolean> NO = Future.succeededFuture(false);
+
+        @Override
+        public boolean ready() {
+            return true;
+        }
+
+        @Override
+        public Future<Long> permissionId(String indexKey, String permKey, long timeoutMs) {
+            return "GET:/api/orders/{id}".equals(permKey) ? SIXTEEN : Future.succeededFuture(UNKNOWN);
+        }
+
+        @Override
+        public Future<Boolean> check(String roleKey, String allowKey, String denyKey, long offset, long timeoutMs) {
+            return offset == 16 && "role:2:perm:0".equals(roleKey) ? YES : NO;
+        }
+    }
+
     /** Just enough of an exchange for the plugins under test. Single-threaded (one JMH thread). */
     static final class BenchExchange implements Exchange {
         private final Snapshot snapshot;
@@ -195,6 +251,8 @@ public class TrafficBenchmark {
         private final MultiMap upstream = MultiMap.caseInsensitiveMultiMap();
         ResponseTap tap;
         MultiMap extra;
+        Principal principal;
+        int resumed;
         int served;
         String rewritten;
 
@@ -264,7 +322,8 @@ public class TrafficBenchmark {
 
         @Override
         public void resume() {
-            // Benchmarked paths complete synchronously.
+            // Benchmarked paths complete synchronously; count for the bitmap-auth sanity check.
+            resumed++;
         }
 
         @Override
@@ -274,7 +333,7 @@ public class TrafficBenchmark {
 
         @Override
         public Principal principal() {
-            return null;
+            return principal;
         }
 
         @Override

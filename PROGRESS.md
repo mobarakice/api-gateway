@@ -879,6 +879,40 @@ Checks (2026-12-09; this host has no GraalVM toolchain, so Gradle ran in
 - e2e: OIDC suite 12/12 after rebuilding the control-plane and console images with the form change. It ran before
   the hint and validation follow-ups, and no e2e test opens these two plugin forms.
 
+## bitmap-auth plugin, permission-service fallback (2026-12-15, ADR 0030; macOS arm64, Oracle GraalVM 25.0.4, Docker Desktop) — IN PROGRESS
+
+- Plugin `bitmap-auth` (`gateway-plugins/.../bitmapauth/`), ACCESS 1050.
+  - Reads `uid`/`sid`/`roleId` claims from the `jwt` principal. Claim values are restricted to `[A-Za-z0-9_.-]{1,64}`,
+    otherwise 401.
+  - The permission key is the route template, e.g. `GET:/api/orders/{id}`.
+  - Bit indexes are cached; one `EVALSHA` evaluates `(role OR allow) AND NOT deny` against key templates whose
+    defaults follow the `docs/bitmap-auth/architecture.md` layout.
+  - Responses: 403 when denied or unregistered, 503 when nothing can decide.
+- Redis failure: Redis is skipped for 1 s, then the opt-in permission service decides (`GW_BITMAP_AUTH_SERVICE_*`,
+  in the environment, never etcd). The service sits behind a count-based breaker, an in-flight cap and a decision
+  cache keyed per session.
+  - This amends invariant 2 (CLAUDE.md, ADR 0018 marked amended).
+- `x-user-id`, `x-session-id` and `x-role-id` are now stripped inbound on every route.
+- Shared `redis/RedisScript` (EVALSHA with NOSCRIPT fallback); rate-limit now uses it.
+- Metrics `gw_bitmap_auth_*`; alert `GatewayBitmapAuthBreakerOpen` with a promtool test and a runbook.
+  The PrometheusRule was regenerated.
+- Docs: ADR 0030, `docs/plugins/bitmap-auth.md` (includes the service contract), configuration, observability,
+  architecture overview, console in-app docs table.
+- Passed:
+  - `./gradlew build`;
+  - `BitmapAuthUnitTest`;
+  - `BitmapAuthPipelineTest` 6/6 (JVM);
+  - `:integration-tests:integrationTest` on the JVM: `BitmapAuthIT` 3/3 (real Redis with ACL), `TrafficIT` 4/4,
+    `SecurityIT` (with the new spoof check);
+  - promtool check and test;
+  - console `pnpm lint`, `pnpm typecheck`, `pnpm test` 97/97.
+- JMH, run once on the dev host (not the reference host): `TrafficBenchmark.bitmapAuthAllowWarm` 262 ns/op,
+  576 B/op (in-memory store, no I/O).
+- **Not yet run (resume here):**
+  - `./gradlew :gateway-app:nativeCompile nativeTest`, stopped by the requester mid-build;
+  - `./gradlew :integration-tests:nativeIntegrationTest --tests '*BitmapAuthIT'`.
+  - The feature is not done until both are green. Not committed yet.
+
 ## Known blockers
 
 - BLOCKED: reference benchmark host. The spec's reference host (2 vCPU / 4 GB, Linux) and a separate

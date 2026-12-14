@@ -2,6 +2,7 @@ package apigw.plugins;
 
 import apigw.core.plugin.PluginRegistry;
 import apigw.plugins.authz.AuthzPluginFactory;
+import apigw.plugins.bitmapauth.BitmapAuthPluginFactory;
 import apigw.plugins.cache.CachePluginFactory;
 import apigw.plugins.ratelimit.RateLimitPluginFactory;
 import apigw.plugins.cors.CorsPluginFactory;
@@ -23,8 +24,8 @@ public final class BuiltinPlugins {
 
     public static PluginRegistry registry() {
         return new PluginRegistry(List.of(new HeadersPluginFactory(), new JwtPluginFactory(),
-                new KeyAuthPluginFactory(), new AuthzPluginFactory(), new CorsPluginFactory(),
-                new IpRestrictionPluginFactory(), new RequestSizeLimitPluginFactory(),
+                new KeyAuthPluginFactory(), new AuthzPluginFactory(), new BitmapAuthPluginFactory(),
+                new CorsPluginFactory(), new IpRestrictionPluginFactory(), new RequestSizeLimitPluginFactory(),
                 new RequestTransformPluginFactory(), new RateLimitPluginFactory(), new CachePluginFactory(),
                 new UriBlockerPluginFactory(), new HeaderBlockerPluginFactory()));
     }

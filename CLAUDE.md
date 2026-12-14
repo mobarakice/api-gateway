@@ -15,13 +15,13 @@ if you change a command, module, or convention, update this file in the same com
 | `gradle/libs.versions.toml` | Every dependency and plugin version. Never hardcode versions in module build files |
 | `config-model/` | Config DTOs and JSON Schemas shared by gateway and control plane: `schemas/plugins/` (validated), `schemas/objects/` (one per object kind, UI hints served at `GET /admin/v1/schemas/{kind}`, incl. short `x-placeholder` texts; `ObjectSchemasTest` keeps them equal to `ConfigDecoder`'s field sets and defaults, ADR 0028) |
 | `gateway-core/` | Request pipeline, routing trie, immutable snapshot model, plugin SPI and registry. Unpublished routes (`enabled: false`) are compiled but not routed (ADR 0029) |
-| `gateway-plugins/` | Built-in plugins: `jwt` (+ OIDC key sets), `key-auth`, `authz`, `headers`, `cors`, `ip-restriction`, `uri-blocker`, `header-blocker`, `request-size-limit`, `request-transform` (incl. regex rewrite), `rate-limit` (ADR 0018), `cache` (ADR 0019); RE2J pattern helpers in `support/Patterns` (ADR 0027); minimal RESP2 Redis client (`redis/`). Test fixtures (`TestJwt`, JDK-signed tokens) in `src/testFixtures` |
+| `gateway-plugins/` | Built-in plugins: `jwt` (+ OIDC key sets), `key-auth`, `authz`, `bitmap-auth` (Redis permission bitmaps, permission-service fallback behind a breaker; ADR 0030), `headers`, `cors`, `ip-restriction`, `uri-blocker`, `header-blocker`, `request-size-limit`, `request-transform` (incl. regex rewrite), `rate-limit` (ADR 0018), `cache` (ADR 0019); RE2J pattern helpers in `support/Patterns` (ADR 0027); minimal RESP2 Redis client (`redis/`, incl. `RedisScript` for EVALSHA with NOSCRIPT fallback). Test fixtures (`TestJwt`, JDK-signed tokens) in `src/testFixtures` |
 | `gateway-proxy/` | Upstream pools, load balancing, SSRF connect-time resolver (`TargetResolver`), circuit breaker, passive ejection + active health checks, retries with budget (ADR 0017), response tap, streaming proxy |
 | `gateway-config/` | etcd HTTP/JSON client, config worker (`worker/`: sync, watch, LKG, heartbeat — ADR 0014), file source |
 | `gateway-observability/` | In-house metric registry + Prometheus text (`metrics/`), W3C trace context + OTLP/HTTP JSON exporter (`tracing/`), SLF4J JSON log provider (`logging/`) — ADR 0007, 0023. No Micrometer/OTel SDK. Gateway wiring in `gateway-app/.../telemetry/`; core SPI in `gateway-core/.../observe/` |
 | `gateway-app/` | `main`, wiring, Native Image metadata |
 | `control-plane/` | Admin API (Vert.x, `api/`), auth + roles (`auth/`: OIDC, or local users file + etcd sessions when no IdP is configured, ADR 0025), change sets, dry-run validation and single-txn publish/rollback, expired-revocation sweeper (`changes/`, ADR 0020, 0026), audit (`audit/`, ADR 0021), etcd store (`store/`), migrations |
-| `test-support/` | Test-only helpers: throwaway PKI (`TestPki`), etcd Testcontainers cluster/node (`EtcdTestCluster`, `EtcdTestNode`) with TLS + auth + gateway and control-plane roles, fixed ports, kill/restart/pause; Redis node (`RedisTestNode`, ACL user, pause/resume). Never shipped |
+| `test-support/` | Test-only helpers: throwaway PKI (`TestPki`), etcd Testcontainers cluster/node (`EtcdTestCluster`, `EtcdTestNode`) with TLS + auth + gateway and control-plane roles, fixed ports, kill/restart/pause; Redis node (`RedisTestNode`, ACL user, seeder user for fixtures, pause/resume). Never shipped |
 | `admin-console/` | React 19 + TypeScript (strict) + Vite console (pnpm; not a Gradle project; ADR 0022): `src/api` (client, TanStack Query hooks), `src/auth` (OIDC code + PKCE, memory-only tokens), `src/schema` (JSON Schema forms + `@cfworker/json-schema`), `src/forms` (object forms from the kind schemas, Form/JSON switch), `src/editor` (CodeMirror 6 JSON editor with schema suggestions, lazy-loaded, mounted in a shadow root for the CSP; ADR 0028), `src/pages` (dashboard from `GET /admin/v1/summary`, route Publish/Unpublish, in-console docs at `/docs` with section IDs = kind slugs; ADR 0029); Playwright e2e in `e2e/` |
 | `integration-tests/`, `benchmarks/` | Testcontainers suites; JMH and load scenarios |
 | `deployment/docker/` | Multi-stage Dockerfiles: `*.native.Dockerfile` (GraalVM build stage → distroless, uid 10001; default), `*.jvm.Dockerfile`, console; `etcd-tools/` (etcdctl/etcdutl + rclone, `etcd-ops` backup/restore/defrag). `compose.yml` = local stack (etcd TLS+auth, Redis, echo, 2 gateways, control plane, Keycloak, console, Prometheus, Grafana, Jaeger) on native images, `compose.jvm.yml` override for JVM images; init service writes certs/passwords to git-ignored `docker/.local/` |
@@ -38,7 +38,8 @@ if you change a command, module, or convention, update this file in the same com
 GW_CONFIG_FILE=path/to/gateway.json ./gradlew :gateway-app:run   # gateway on the JVM (dev), file config
 GW_ETCD_ENDPOINTS=https://localhost:2379 GW_ETCD_CA=... GW_ETCD_USER=gateway GW_ETCD_PASSWORD_FILE=... \
   GW_ETCD_PREFIX=/gw/dev/ GW_LKG_DIR=/tmp/gw-lkg ./gradlew :gateway-app:run   # etcd config (all env vars: docs/operations/configuration.md)
-# Redis (global rate limit, L2 cache): GW_REDIS_URL=redis://localhost:6379 GW_REDIS_USER=gateway GW_REDIS_PASSWORD_FILE=...
+# Redis (global rate limit, L2 cache, bitmap-auth): GW_REDIS_URL=redis://localhost:6379 GW_REDIS_USER=gateway GW_REDIS_PASSWORD_FILE=...
+# bitmap-auth fallback service: GW_BITMAP_AUTH_SERVICE_URL=https://... GW_BITMAP_AUTH_SERVICE_TOKEN_FILE=... (all vars: docs/operations/configuration.md)
 ./gradlew :control-plane:run         # Admin API on the JVM (dev); CP_* env vars: docs/operations/control-plane.md
 ./gradlew :control-plane:nativeCompile  # -> control-plane/build/native/nativeCompile/control-plane
 ./gradlew :integration-tests:integrationTest        # Testcontainers suites, gateway as JVM process (needs Docker)
@@ -88,8 +89,10 @@ For anything in the request path or config worker, also run the native build and
 1. **Nothing blocks an event loop.** No blocking I/O, `Thread.sleep`, `synchronized` around I/O,
    or `.join()`/`.get()` on futures in Vert.x handlers. Blocking work goes to a bounded worker pool.
 2. **No etcd calls in the request path.** Requests read only the current in-memory snapshot.
-   Redis is the only network call allowed in the request path, and only for opt-in global rate
-   limiting and L2 cache, always with a timeout and a configured fail-open/fail-closed mode.
+   Redis is the only network call allowed in the request path (opt-in global rate limiting, L2 cache,
+   `bitmap-auth` bitmaps), always with a timeout and a configured fail-open/fail-closed mode. The one
+   exception is the opt-in `bitmap-auth` permission service, called only when Redis fails, with a hard
+   deadline, a circuit breaker and an in-flight cap; its URL comes from the gateway environment, never etcd (ADR 0030).
 3. **Snapshots are immutable and swapped atomically.** Build a complete new snapshot, validate it,
    compile it, then publish with one atomic reference swap. Never mutate a live snapshot.
 4. **Only the control plane writes to etcd config.** Gateways use a read-only role on config

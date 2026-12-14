@@ -51,6 +51,6 @@ class AlgorithmTest {
     @Test
     void scriptsDigestLikeRedis() {
         // SHA-1 of the empty string is a fixed, well-known value.
-        assertThat(RedisScripts.sha1("")).isEqualTo("da39a3ee5e6b4b0d3255bfef95601890afd80709");
+        assertThat(apigw.plugins.redis.RedisScript.sha1("")).isEqualTo("da39a3ee5e6b4b0d3255bfef95601890afd80709");
     }
 }

@@ -34,12 +34,24 @@ function Harness({ schema, errors, initial }: { schema: Schema; errors?: Map<str
 
 describe('plugin schemas', () => {
   it('every built-in plugin schema renders as a form (root is an object)', () => {
-    expect(Object.keys(schemas).sort()).toEqual(['authz', 'cache', 'cors', 'header-blocker', 'headers',
+    expect(Object.keys(schemas).sort()).toEqual(['authz', 'bitmap-auth', 'cache', 'cors', 'header-blocker', 'headers',
       'ip-restriction', 'jwt', 'key-auth', 'rate-limit', 'request-size-limit', 'request-transform', 'uri-blocker']);
     for (const [name, s] of Object.entries(schemas)) {
       expect(shape(s, s).kind, name).toBe('object');
       render(<SchemaForm schema={s} value={undefined} errors={new Map()} onChange={() => undefined} />);
     }
+  });
+
+  it('validates bitmap-auth key templates and ranges like the gateway', () => {
+    const s = schemas['bitmap-auth'];
+    if (!s) {
+      throw new Error('schema missing');
+    }
+    expect(validate(s, {}).size).toBe(0);
+    expect(validate(s, { keys: { role: '{user:{uid}}:role:{roleId}:perm:{chunk}' }, fallback: { enabled: true } }).size)
+      .toBe(0);
+    const e = validate(s, { keys: { deny: 'user deny' }, chunkSize: 4, fallback: { timeoutMs: 0, x: 1 } });
+    expect([...e.keys()].sort()).toEqual(['chunkSize', 'fallback.timeoutMs', 'fallback.x', 'keys.deny']);
   });
 
   it('validates like the server and maps errors to field paths', () => {

@@ -1,6 +1,8 @@
 # 0018 Rate limiting and the Redis client
 
 - Status: Accepted (2026-11-21, M5)
+- Amended by: [0030](0030-bitmap-auth-and-service-fallback.md) (invariant 2 also allows the opt-in `bitmap-auth`
+  permission-service fallback)
 
 ## Context
 Spec §9 requires:

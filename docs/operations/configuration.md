@@ -31,6 +31,19 @@ defaults and ranges: [route](../config/route.md), [service](../config/service.md
 | `GW_REDIS_CONNECT_TIMEOUT_MS`             | `2000`          | Connect timeout; reconnects back off 100 ms–5 s with jitter                                                                  |
 | `GW_CACHE_MAX_BYTES`                      | `67108864`      | Size of the process-wide L1 response cache (ADR 0019)                                                                        |
 | `GW_RATELIMIT_MAX_KEYS`                   | `200000`        | Local rate-limit keys kept per process (ADR 0018)                                                                            |
+| `GW_BITMAP_AUTH_SERVICE_URL`              | –               | Permission service for the `bitmap-auth` fallback (ADR 0030). `https://` only; set in the environment, never in etcd         |
+| `GW_BITMAP_AUTH_SERVICE_ALLOW_HTTP`       | `false`         | `true` allows a plain `http://` service URL (local stacks and tests only)                                                    |
+| `GW_BITMAP_AUTH_SERVICE_TOKEN_FILE`       | –               | Bearer token sent to the service, read from the file and never logged                                                        |
+| `GW_BITMAP_AUTH_SERVICE_CA`               | –               | PEM CA bundle for the service (default: JDK trust store)                                                                     |
+| `GW_BITMAP_AUTH_SERVICE_CONNECT_TIMEOUT_MS` | `1000`        | Connect timeout to the service                                                                                               |
+| `GW_BITMAP_AUTH_SERVICE_MAX_CONNECTIONS`  | `32`            | Pooled keep-alive connections to the service, at most 1024                                                                   |
+| `GW_BITMAP_AUTH_SERVICE_MAX_INFLIGHT`     | `256`           | Service calls in flight per process; beyond it requests get 503 without a call                                               |
+| `GW_BITMAP_AUTH_BREAKER_WINDOW`           | `50`            | Results kept by the service circuit breaker                                                                                  |
+| `GW_BITMAP_AUTH_BREAKER_MIN_CALLS`        | `10`            | Results needed before the breaker can open (at most the window)                                                              |
+| `GW_BITMAP_AUTH_BREAKER_FAILURE_RATE`     | `50`            | Failure share (%) that opens the breaker                                                                                     |
+| `GW_BITMAP_AUTH_BREAKER_OPEN_MS`          | `10000`         | How long the breaker stays open before trial calls                                                                           |
+| `GW_BITMAP_AUTH_BREAKER_HALF_OPEN_CALLS`  | `3`             | Trial calls; all must succeed to close the breaker                                                                           |
+| `GW_BITMAP_AUTH_MAX_KEYS`                 | `100000`        | Entries in each `bitmap-auth` cache (bit indexes, service decisions)                                                         |
 | `GW_ACCESS_LOG`                           | `all`           | Access log lines: `all`, `errors` (5xx and gateway-generated 4xx/5xx), `off` ([observability](observability.md#logs))        |
 | `GW_TRACING_ENDPOINT`                     | –               | OTLP/HTTP collector base URL (e.g. `http://otel-collector:4318`); unset = tracing off                                        |
 | `GW_TRACING_SAMPLE_RATIO`                 | `0.01`          | Share of new traces recorded (0–1)                                                                                           |

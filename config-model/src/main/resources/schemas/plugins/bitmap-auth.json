@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apigw.local/schemas/plugins/bitmap-auth.json",
+  "title": "bitmap-auth plugin",
+  "description": "Permission check against Redis bitmaps written by the auth service: (role OR allow) AND NOT deny. Needs an authenticating plugin (jwt) before it; reads uid, sid and roleId claims. When Redis fails, the optional permission service decides behind a circuit breaker; otherwise 503.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "claims": {
+      "type": "object", "additionalProperties": false,
+      "description": "Claim names (dotted paths allowed) holding the user ID, session ID and role ID.",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "default": "uid" },
+        "sid": { "type": "string", "minLength": 1, "maxLength": 128, "default": "sid" },
+        "roleId": { "type": "string", "minLength": 1, "maxLength": 128, "default": "roleId" }
+      }
+    },
+    "chunkSize": { "type": "integer", "minimum": 8, "maximum": 4194304, "default": 256, "description": "Bits per bitmap chunk key; must match the auth service." },
+    "permIndexKey": { "type": "string", "pattern": "^[A-Za-z0-9:{}_.|/-]{1,200}$", "default": "perm:index", "description": "Redis hash mapping METHOD:/path to a bit index." },
+    "keys": {
+      "type": "object", "additionalProperties": false,
+      "description": "Redis key templates with {uid}, {roleId} and {chunk}. Other braces are literal (Redis Cluster hash tags).",
+      "properties": {
+        "role": { "type": "string", "pattern": "^[A-Za-z0-9:{}_.|/-]{1,200}$", "default": "role:{roleId}:perm:{chunk}" },
+        "allow": { "type": "string", "pattern": "^[A-Za-z0-9:{}_.|/-]{1,200}$", "default": "user:{uid}:allow:{chunk}" },
+        "deny": { "type": "string", "pattern": "^[A-Za-z0-9:{}_.|/-]{1,200}$", "default": "user:{uid}:deny:{chunk}" }
+      }
+    },
+    "permCacheSeconds": { "type": "integer", "minimum": 0, "maximum": 3600, "default": 60, "description": "How long a bit index from permIndexKey is cached in the gateway; 0 = every request." },
+    "negativeCacheSeconds": { "type": "integer", "minimum": 0, "maximum": 3600, "default": 5, "description": "How long an unregistered permission key is cached as unknown (403)." },
+    "redisTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 5000, "default": 25 },
+    "fallback": {
+      "type": "object", "additionalProperties": false,
+      "description": "Ask the permission service (GW_BITMAP_AUTH_SERVICE_URL) when Redis fails.",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "timeoutMs": { "type": "integer", "minimum": 1, "maximum": 10000, "default": 200 },
+        "decisionCacheSeconds": { "type": "integer", "minimum": 0, "maximum": 300, "default": 5, "description": "How long a service decision is reused for the same session and permission; 0 = never." }
+      }
+    },
+    "forwardIdentity": { "type": "boolean", "default": true, "description": "Send x-user-id, x-session-id and x-role-id upstream when allowed." }
+  }
+}

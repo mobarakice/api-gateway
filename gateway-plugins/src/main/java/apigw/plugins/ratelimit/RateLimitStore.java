@@ -79,18 +79,11 @@ public final class RateLimitStore {
         if (redis == null) {
             return Future.failedFuture(new RedisClient.Unavailable("no redis configured"));
         }
-        String script = RedisScripts.script(a);
-        String sha = Scripts.SHA.get(a);
         Object[] argv = a == Algorithm.TOKEN_BUCKET
                 ? new Object[] {Long.toString(l.burst()), Double.toString(l.ratePerMs()), Long.toString(requested),
                         Long.toString(Math.max(1000, (long) Math.ceil(l.burst() / l.ratePerMs()) * 2))}
                 : new Object[] {Long.toString(l.limit()), Long.toString(l.windowMs()), Long.toString(requested)};
-        return eval(sha, script, redisKey, argv, timeoutMs).compose(r -> {
-            if (r instanceof Reply.Error e && e.message().startsWith("NOSCRIPT")) {
-                return eval(null, script, redisKey, argv, timeoutMs);
-            }
-            return Future.succeededFuture(r);
-        }).compose(r -> {
+        return RedisScripts.script(a).eval(redis, timeoutMs, new Object[] {redisKey}, argv).compose(r -> {
             if (r instanceof Reply.Array arr && arr.items() != null && arr.items().size() == 4
                     && arr.items().stream().allMatch(i -> i instanceof Reply.Int)) {
                 List<Reply> it = arr.items();
@@ -102,16 +95,6 @@ public final class RateLimitStore {
         });
     }
 
-    private Future<Reply> eval(String sha, String script, String key, Object[] argv, long timeoutMs) {
-        Object[] args = new Object[4 + argv.length];
-        args[0] = sha == null ? "EVAL" : "EVALSHA";
-        args[1] = sha == null ? script : sha;
-        args[2] = "1";
-        args[3] = key;
-        System.arraycopy(argv, 0, args, 4, argv.length);
-        return redis.sendTimed(timeoutMs, args);
-    }
-
     void warnRedis(String limiter, Throwable cause, String mode) {
         long now = System.currentTimeMillis();
         long last = lastRedisWarn.get();
@@ -119,13 +102,5 @@ public final class RateLimitStore {
             LOG.warn("global rate limit degraded limiter={} failMode={} cause={}", limiter, mode,
                     cause.getMessage());
         }
-    }
-
-    /** Precomputed EVALSHA digests. */
-    private static final class Scripts {
-        static final java.util.Map<Algorithm, String> SHA = java.util.Map.of(
-                Algorithm.TOKEN_BUCKET, RedisScripts.sha1(RedisScripts.TOKEN_BUCKET),
-                Algorithm.FIXED_WINDOW, RedisScripts.sha1(RedisScripts.FIXED_WINDOW),
-                Algorithm.SLIDING_WINDOW, RedisScripts.sha1(RedisScripts.SLIDING_WINDOW));
     }
 }
