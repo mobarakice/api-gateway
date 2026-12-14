@@ -1,9 +1,8 @@
 import { Link } from 'react-router';
-import { useChangeSets, useGateways, useHistory, useMe, useSummary } from '../api/hooks';
+import { useChangeSets, useGateways, useHistory, useSummary } from '../api/hooks';
 import type { GatewayNode, Summary } from '../api/types';
 import { Loading, ProblemAlert, Time } from '../components/ui';
 import { KINDS } from '../kinds';
-import { can } from '../roles';
 
 /** Tiles in the order shown; `extra` is the small line under the number. */
 const TILES: { path: string; extra?: (s: Summary) => string }[] = [
@@ -47,7 +46,6 @@ export function DashboardPage() {
   const summary = useSummary();
   const history = useHistory();
   const sets = useChangeSets();
-  const me = useMe();
   const items = g.data?.items ?? [];
   const behind = items.filter((n) => n.behind).length;
   const rejected = items.filter((n) => n.configError !== undefined && n.configError !== '').length;
@@ -69,7 +67,6 @@ export function DashboardPage() {
                 : items.length === 0 ? 'No gateways reporting' : plural(behind, 'gateway') + ' behind'}
             </span>
           )}
-          {can(me.data?.role, 'editor') && <Link className="btn btn-primary" to="/objects/routes/new">New route</Link>}
         </div>
       </div>
       <ProblemAlert error={g.error ?? summary.error} />
