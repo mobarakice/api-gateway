@@ -188,8 +188,8 @@ export function MapInput(p: Base & { value: Record<string, string> | undefined;
 }
 
 /** Distinct values from a fixed set (HTTP methods, retry conditions): one checkbox each. */
-export function CheckboxGroup(p: Base & { options: readonly string[]; value: string[] | undefined;
-  onChange: (v: string[] | undefined) => void }) {
+export function CheckboxGroup<T extends string | number>(p: Base & { options: readonly T[]; value: T[] | undefined;
+  onChange: (v: T[] | undefined) => void }) {
   const id = useId();
   const errors = p.errors ?? [];
   const described = [p.hint ? `${id}-hint` : undefined, errors.length > 0 ? `${id}-err` : undefined]

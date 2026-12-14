@@ -10,25 +10,28 @@
     "path": {
       "oneOf": [
         {
+          "title": "Strip / add prefix",
           "type": "object", "additionalProperties": false, "minProperties": 1,
           "properties": {
-            "stripPrefix": { "$ref": "#/$defs/pathText" },
-            "addPrefix": { "$ref": "#/$defs/pathText" }
+            "stripPrefix": { "$ref": "#/$defs/pathText", "x-placeholder": "/api" },
+            "addPrefix": { "$ref": "#/$defs/pathText", "x-placeholder": "/v2" }
           }
         },
         {
+          "title": "Template",
           "type": "object", "additionalProperties": false, "required": ["template"],
-          "properties": { "template": { "type": "string", "pattern": "^/[A-Za-z0-9\\-._~!$&'()*+,;=:@/%{}]*$" } }
+          "properties": { "template": { "type": "string", "x-placeholder": "/v2/{id}", "pattern": "^/[A-Za-z0-9\\-._~!$&'()*+,;=:@/%{}]*$" } }
         },
         {
+          "title": "Regex",
           "type": "object", "additionalProperties": false, "required": ["regex"],
           "properties": {
             "regex": {
               "type": "object", "additionalProperties": false, "required": ["pattern", "replacement"],
               "description": "RE2 pattern; the first match in the path is replaced. $1, ${n}, ${name} insert groups; $$ is a literal $.",
               "properties": {
-                "pattern": { "type": "string", "minLength": 1, "maxLength": 1024 },
-                "replacement": { "type": "string", "pattern": "^[A-Za-z0-9\\-._~!$&'()*+,;=:@/%{}]*$" }
+                "pattern": { "type": "string", "minLength": 1, "maxLength": 1024, "x-placeholder": "^/old/(.*)$" },
+                "replacement": { "type": "string", "x-placeholder": "/new/$1", "pattern": "^[A-Za-z0-9\\-._~!$&'()*+,;=:@/%{}]*$" }
               }
             }
           }

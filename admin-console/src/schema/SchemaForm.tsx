@@ -1,12 +1,12 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { under } from '../api/errors';
 import type { Json, JsonObject } from '../api/types';
 import { CheckboxGroup, LinesInput, MapInput, NumberInput, Select, TextInput, TriBool } from '../components/fields';
 import { LazyJsonEditor } from '../editor/LazyJsonEditor';
 import {
-  childPath, defaultText, description, isObject, placeholder, presence, prune, rangeText, resolve, shape, text, title,
-  withKey,
-  type Schema,
+  childPath, defaultText, description, isObject, matchVariant, placeholder, presence, prune, rangeText, resolve, shape,
+  text, title, withKey,
+  type Schema, type VariantOption,
 } from './model';
 
 /** What an override needs to render the field at `path` in place of the generic control. */
@@ -95,7 +95,8 @@ function SchemaNode(p: NodeProps) {
     case 'multiEnum':
       return (
         <CheckboxGroup {...common} options={sh.options} errors={collect(p.errors, p.path)}
-          value={Array.isArray(p.value) ? p.value.filter((x): x is string => typeof x === 'string') : undefined}
+          value={Array.isArray(p.value)
+            ? p.value.filter((x): x is string | number => typeof x === 'string' || typeof x === 'number') : undefined}
           onChange={(v) => { p.onChange(v); }} />
       );
     case 'stringMap':
@@ -108,6 +109,8 @@ function SchemaNode(p: NodeProps) {
       return <ObjectNode {...p} schema={s} properties={sh.properties} requiredSet={sh.required} />;
     case 'array':
       return <ArrayNode {...p} schema={s} item={sh.item} />;
+    case 'variant':
+      return <VariantNode {...p} schema={s} options={sh.options} />;
     case 'json':
       return (
         <LazyJsonEditor label={label} required={p.required} hint={hintOf(s)} value={p.value} schema={s} root={p.root}
@@ -163,11 +166,7 @@ function ObjectNode(p: NodeProps & { properties: [string, Schema][]; requiredSet
     p.onChange(Object.keys(next).length === 0 && !on ? undefined : next);
   };
   const own = p.errors.get(p.path);
-  const body = p.properties.map(([k, child]) => (
-    <SchemaNode key={k} schema={child} root={p.root} value={obj[k]} path={childPath(p.path, k)} label={k}
-      required={p.requiredSet.has(k)} errors={p.errors} disabled={p.disabled} override={p.override}
-      onChange={(v) => { set(k, v); }} />
-  ));
+  const body = <ObjectFields {...p} obj={obj} set={set} />;
   if (p.path === '') {
     return (
       <div className="schema-form">
@@ -201,6 +200,89 @@ function ObjectNode(p: NodeProps & { properties: [string, Schema][]; requiredSet
       </div>
     </details>
   );
+}
+
+/** The fields of an object node, without a group around them. */
+function ObjectFields(p: NodeProps & { properties: [string, Schema][]; requiredSet: Set<string>; obj: JsonObject;
+  set: (k: string, v: Json | undefined) => void }) {
+  return p.properties.map(([k, child]) => (
+    <SchemaNode key={k} schema={child} root={p.root} value={p.obj[k]} path={childPath(p.path, k)} label={k}
+      required={p.requiredSet.has(k)} errors={p.errors} disabled={p.disabled} override={p.override}
+      onChange={(v) => { p.set(k, v); }} />
+  ));
+}
+
+/**
+ * A type-less `oneOf`: a "Mode" dropdown, then the chosen branch's fields at the same path (so field errors
+ * still land on them). A stored value that fits no branch is shown in the JSON editor rather than hidden.
+ */
+function VariantNode(p: NodeProps & { options: VariantOption[] }) {
+  const descId = useId();
+  const matched = matchVariant(p.value, p.options, p.root);
+  // Kept locally: an empty branch (a list with no lines yet) prunes to undefined but stays chosen.
+  const [chosen, setChosen] = useState<number | undefined>(matched);
+  const label = title(p.schema, p.label);
+  if (p.value !== undefined && matched === undefined) {
+    return (
+      <LazyJsonEditor label={label} required={p.required} hint={hintOf(p.schema)} value={p.value} schema={p.schema}
+        root={p.root} errors={under(p.errors, p.path)} disabled={p.disabled} minLines={3}
+        onChange={(v, valid) => { if (valid) { p.onChange(v); } }} />
+    );
+  }
+  const current = matched ?? chosen;
+  const option = current === undefined ? undefined : p.options[current];
+  // A list or scalar branch shows the errors at this path on its own control; repeating them here would show
+  // them twice. An object branch lays out only its fields, so its own errors stay on the fieldset.
+  const branchShowsOwn = option !== undefined && 'schema' in option && shape(option.schema, p.root).kind !== 'object';
+  const own = branchShowsOwn ? undefined : p.errors.get(p.path);
+  return (
+    <fieldset className="nested field-wide" aria-describedby={description(p.schema) ? descId : undefined}>
+      <legend>{label}{p.required ? ' *' : ''}</legend>
+      {description(p.schema) && <p className="visually-hidden" id={descId}>{description(p.schema)}</p>}
+      {own && <ul className="field-errors">{own.map((e) => <li key={e}>{e}</li>)}</ul>}
+      <div className="schema-form">
+        <Select label="Mode" required={p.required} disabled={p.disabled} hint={undefined} errors={undefined}
+          value={current === undefined ? undefined : String(current)}
+          emptyLabel={p.schema.default === undefined ? '(not set)' : `(default: ${text(p.schema.default)})`}
+          options={p.options.map((o, i) => ({ value: String(i), label: o.label }))}
+          onChange={(v) => {
+            const i = v === undefined ? undefined : Number(v);
+            const o = i === undefined ? undefined : p.options[i];
+            setChosen(i);
+            p.onChange(o !== undefined && 'value' in o ? o.value : undefined);
+          }} />
+        {option !== undefined && 'schema' in option && (
+          <VariantBranch {...p} schema={option.schema} label={label} required={false} />
+        )}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * A variant branch: an object's fields laid out flat, anything else as its usual control. A branch that is
+ * one object property (`{ regex: { pattern, replacement } }`) shows that object's fields directly.
+ */
+function VariantBranch(p: NodeProps) {
+  const sh = shape(p.schema, p.root);
+  if (sh.kind !== 'object') {
+    return <SchemaNode {...p} />;
+  }
+  const only = sh.properties.length === 1 ? sh.properties[0] : undefined;
+  if (only !== undefined && sh.required.has(only[0]) && shape(only[1], p.root).kind === 'object') {
+    const [k, child] = only;
+    const inner = isObject(p.value) ? p.value[k] : undefined;
+    return (
+      <VariantBranch {...p} schema={resolve(child, p.root)} value={inner} path={childPath(p.path, k)}
+        onChange={(v) => { p.onChange(v === undefined ? undefined : { [k]: v }); }} />
+    );
+  }
+  const obj: JsonObject = isObject(p.value) ? p.value : {};
+  const set = (k: string, v: Json | undefined) => {
+    const next = withKey(obj, k, v);
+    p.onChange(Object.keys(next).length === 0 ? undefined : next);
+  };
+  return <ObjectFields {...p} properties={sh.properties} requiredSet={sh.required} obj={obj} set={set} />;
 }
 
 function ArrayNode(p: NodeProps & { item: Schema }) {

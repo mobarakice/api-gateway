@@ -1,6 +1,6 @@
 import { Validator, type OutputUnit } from '@cfworker/json-schema';
 import type { Json } from '../api/types';
-import type { Schema } from './model';
+import { isObject, resolve, variantBranch, type Schema } from './model';
 
 // Interpreting validator (no eval / new Function), so it works under the console's strict CSP.
 const cache = new WeakMap<Schema, Validator>();
@@ -33,6 +33,60 @@ function message(u: OutputUnit): { path: string; text: string } {
   return { path, text: u.error };
 }
 
+function segments(pointer: string): string[] {
+  return pointer.replace(/^#\/?/, '').split('/').filter((p) => p !== '')
+    .map((p) => decodeURIComponent(p).replace(/~1/g, '/').replace(/~0/g, '~'));
+}
+
+/** The node a keyword location points at ("#/properties/path/oneOf"), following `$ref` segments. */
+function schemaAtPointer(root: Schema, pointer: string): Schema | undefined {
+  let node: Json | undefined = root;
+  for (const seg of segments(pointer)) {
+    if (!isObject(node)) {
+      return undefined;
+    }
+    node = seg === '$ref' ? resolve(node, root) : node[seg];
+  }
+  return isObject(node) ? node : undefined;
+}
+
+function valueAtPointer(value: Json, pointer: string): Json | undefined {
+  let v: Json | undefined = value;
+  for (const seg of segments(pointer)) {
+    v = Array.isArray(v) ? v[Number(seg)] : isObject(v) ? v[seg] : undefined;
+  }
+  return v;
+}
+
+/**
+ * A failed `oneOf`/`anyOf` reports why every branch failed; keep only the branch the value belongs to (the one
+ * the form shows), so a list with a duplicate isn't also told it isn't "all" or "ignore". When no branch fits,
+ * everything is kept. A `false` unit (unknown field) carries no branch in its location: it belongs to the
+ * `additionalProperties` unit before it.
+ */
+function relevant(units: readonly OutputUnit[], schema: Schema, value: Json): OutputUnit[] {
+  const at = units.map((u, i) => (u.keyword === 'false' && i > 0 ? units[i - 1]?.keywordLocation ?? '' : u.keywordLocation));
+  const dropped = new Set<number>();
+  for (const u of units) {
+    if (u.keyword !== 'oneOf' && u.keyword !== 'anyOf') {
+      continue;
+    }
+    const parent = schemaAtPointer(schema, u.keywordLocation.replace(/\/(oneOf|anyOf)$/, ''));
+    const b = parent === undefined ? undefined : variantBranch(parent, valueAtPointer(value, u.instanceLocation), schema);
+    if (b === undefined) {
+      continue;
+    }
+    const branches = `${u.keywordLocation}/`;
+    const chosen = `${branches}${b}/`;
+    at.forEach((loc, i) => {
+      if (loc.startsWith(branches) && !loc.startsWith(chosen)) {
+        dropped.add(i);
+      }
+    });
+  }
+  return units.filter((_u, i) => !dropped.has(i));
+}
+
 /**
  * Client-side mirror of the server's schema check, mapped to field paths. The server stays
  * authoritative: its field errors are shown the same way.
@@ -46,12 +100,13 @@ export function validate(schema: Schema, value: Json | undefined): Map<string, s
     v = new Validator(structuredClone(schema), '2020-12', false);
     cache.set(schema, v);
   }
-  const result = v.validate(value === undefined ? {} : value);
+  const instance = value === undefined ? {} : value;
+  const result = v.validate(instance);
   const out = new Map<string, string[]>();
   if (result.valid) {
     return out;
   }
-  const specific = result.errors.filter((u) => !COMBINATORS.has(u.keyword));
+  const specific = relevant(result.errors, schema, instance).filter((u) => !COMBINATORS.has(u.keyword));
   const units = specific.length > 0 ? specific : result.errors.slice(0, 1);
   for (const u of units) {
     const { path, text } = message(u);

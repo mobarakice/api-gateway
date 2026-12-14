@@ -15,9 +15,14 @@
     },
     "vary": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,256}$" } },
     "query": {
+      "description": "query parameters in the cache key: all, ignore (none), or only the listed names",
       "oneOf": [
         { "enum": ["all", "ignore"] },
-        { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 256 } }
+        {
+          "title": "Only these parameters", "type": "array",
+          "description": "query parameter names that go into the cache key, one per line; all others are ignored. Names are case-sensitive.",
+          "x-placeholder": "page\nsort\nlang", "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 256 }
+        }
       ],
       "default": "all"
     },

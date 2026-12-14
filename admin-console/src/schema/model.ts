@@ -38,10 +38,112 @@ export type Shape =
   | { kind: 'object'; properties: [string, Schema][]; required: Set<string> }
   | { kind: 'stringMap' }
   | { kind: 'list'; item: 'string' | 'number' | 'integer' }
-  /** An array of distinct strings from a fixed set: a checkbox group. */
-  | { kind: 'multiEnum'; options: string[] }
+  /** An array of distinct strings or numbers from a fixed set: a checkbox group. */
+  | { kind: 'multiEnum'; options: (string | number)[] }
   | { kind: 'array'; item: Schema }
+  /** A type-less `oneOf`/`anyOf` whose branches are fixed values or form-editable schemas: a mode dropdown. */
+  | { kind: 'variant'; options: VariantOption[] }
   | { kind: 'json' };
+
+/** One choice of a `variant`: a fixed value (an enum or const branch) or a branch edited as a form. */
+export type VariantOption = { label: string; value: Json } | { label: string; schema: Schema };
+
+function stringList(v: Json | undefined): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+
+/** The branch `title`; else its single required key; else its property names; else its type. */
+function variantLabel(b: Schema): string {
+  const t = str(b.title);
+  if (t !== undefined) {
+    return t;
+  }
+  const req = stringList(b.required);
+  if (req.length === 1 && req[0] !== undefined) {
+    return req[0];
+  }
+  const props = isObject(b.properties) ? Object.keys(b.properties) : [];
+  return props.length > 0 ? props.join(' / ') : primaryType(b) === 'array' ? 'list' : (primaryType(b) ?? 'value');
+}
+
+function variantOptions(branches: Json[], root: Schema): VariantOption[] | undefined {
+  const out: VariantOption[] = [];
+  for (const raw of branches) {
+    if (!isObject(raw)) {
+      return undefined;
+    }
+    const b = resolve(raw, root);
+    if (Array.isArray(b.enum)) {
+      out.push(...b.enum.map((v) => ({ label: typeof v === 'string' ? v : JSON.stringify(v), value: v })));
+    } else if (b.const !== undefined) {
+      out.push({ label: str(b.title) ?? (typeof b.const === 'string' ? b.const : JSON.stringify(b.const)), value: b.const });
+    } else if (primaryType(b) !== undefined && shape(b, root).kind !== 'json') {
+      out.push({ label: variantLabel(b), schema: b });
+    } else {
+      return undefined;
+    }
+  }
+  return out;
+}
+
+function deepEqual(a: Json | undefined, b: Json | undefined): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** True when `value` has the shape of branch schema `b` (type, and for objects the known and required keys). */
+function fits(b: Schema, value: Json, root: Schema): boolean {
+  const s = resolve(b, root);
+  if (Array.isArray(s.enum)) {
+    return s.enum.some((e) => deepEqual(e, value));
+  }
+  if (s.const !== undefined) {
+    return deepEqual(s.const, value);
+  }
+  switch (primaryType(s)) {
+    case 'array':
+      return Array.isArray(value);
+    case 'object': {
+      if (!isObject(value)) {
+        return false;
+      }
+      const props = isObject(s.properties) ? s.properties : {};
+      const keys = Object.keys(value);
+      return keys.every((k) => k in props) && stringList(s.required).every((r) => keys.includes(r));
+    }
+    case 'string':
+      return typeof value === 'string';
+    case 'integer':
+    case 'number':
+      return typeof value === 'number';
+    case 'boolean':
+      return typeof value === 'boolean';
+    default:
+      return false;
+  }
+}
+
+/** The index of the first option `value` belongs to, or undefined when none fits. */
+export function matchVariant(value: Json | undefined, options: readonly VariantOption[], root: Schema): number | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const i = options.findIndex((o) => ('value' in o ? deepEqual(o.value, value) : fits(o.schema, value, root)));
+  return i < 0 ? undefined : i;
+}
+
+/**
+ * The index of the `oneOf`/`anyOf` branch of `node` that `value` belongs to (same rule as the form's mode
+ * dropdown), or undefined when none fits. Lets validation report only that branch's errors.
+ */
+export function variantBranch(node: Schema, value: Json | undefined, root: Schema): number | undefined {
+  const s = resolve(node, root);
+  const branches = Array.isArray(s.oneOf) ? s.oneOf : Array.isArray(s.anyOf) ? s.anyOf : undefined;
+  if (branches === undefined || value === undefined) {
+    return undefined;
+  }
+  const i = branches.findIndex((b) => isObject(b) && fits(b, value, root));
+  return i < 0 ? undefined : i;
+}
 
 function primaryType(s: Schema): string | undefined {
   const t = s.type;
@@ -81,7 +183,8 @@ export function shape(raw: Schema, root: Schema): Shape {
     if (consts.length === branches.length) {
       return { kind: 'enum', options: consts };
     }
-    return { kind: 'json' };
+    const options = variantOptions(branches, root);
+    return options === undefined ? { kind: 'json' } : { kind: 'variant', options };
   }
   switch (primaryType(s)) {
     case 'string':
@@ -115,8 +218,8 @@ export function shape(raw: Schema, root: Schema): Shape {
       if ((it === 'string' || it === 'number' || it === 'integer') && !Array.isArray(item.enum)) {
         return { kind: 'list', item: it };
       }
-      if (Array.isArray(item.enum) && item.enum.every((x) => typeof x === 'string')) {
-        return { kind: 'multiEnum', options: item.enum.filter((x) => typeof x === 'string') };
+      if (Array.isArray(item.enum) && item.enum.every((x) => typeof x === 'string' || typeof x === 'number')) {
+        return { kind: 'multiEnum', options: item.enum.filter((x) => typeof x === 'string' || typeof x === 'number') };
       }
       if (it === 'object') {
         return { kind: 'array', item };

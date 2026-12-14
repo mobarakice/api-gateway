@@ -60,6 +60,13 @@ For the editor:
   suggested names, upstream targets, plugin chains, plugin configs. Nested objects are collapsible groups with
   a one-line summary, and enum arrays (methods, retry conditions) are checkbox groups. Client-side schema
   errors show as the user types. "Required" errors wait until the first attempt to stage.
+- **Variants** (amendment, 2026-12-14): a `oneOf`/`anyOf` with no `type` beside it, whose branches are fixed values
+  (`enum`/`const`) or form-editable schemas, renders as a "Mode" dropdown plus the chosen branch's fields at the
+  same path. Examples are `request-transform.path` (prefix, template or regex) and `cache.query` (`all`, `ignore` or a list).
+  Branch `title`s label the options. A branch that is a single object property, such as `regex`, shows that object's
+  fields directly. A stored value that fits no branch stays in the JSON editor. Enum arrays of numbers, such as
+  `cache.statuses`, are checkbox groups like string enum arrays. `oneOf` placed next to a `type` (jwt, header-blocker)
+  is unchanged.
 - **JSON view:** every object editor has a **Form | JSON** switch over the same spec. The editor suggests
   property names (type, default, description), values (default first, enum values, booleans, known
   names of services/upstreams/routes/plugin configs) and plugin configs from the plugin's own schema. It

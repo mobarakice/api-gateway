@@ -863,6 +863,22 @@ Checks (2026-12-09; this host has no GraalVM toolchain, so Gradle ran in
   the docs test now goes through the side menu), local-auth suite 3/3; the stack was put back on
   `compose.local-auth.yml`. Light and dark screenshots checked.
 
+## Console: mode dropdown for oneOf fields, numeric enum checkboxes (2026-12-15, ADR 0028 amendment; macOS arm64, Oracle GraalVM 25.0.4, Docker Desktop, Chromium headless)
+
+- Forms: a type-less `oneOf`/`anyOf` whose branches are fixed values or form-editable schemas renders as a "Mode"
+  dropdown plus the chosen branch's fields at the same path (`request-transform.path`: prefix, template or regex;
+  `cache.query`: `all`, `ignore` or a list). A branch that is a single object property (`regex`) shows that object's
+  fields directly. A stored value that fits no branch stays in the JSON editor. Numeric enum arrays
+  (`cache.statuses`) are checkbox groups.
+- Validation: a failed `oneOf`/`anyOf` reports only the errors of the branch the value belongs to (same rule as the
+  dropdown), and each error shows once.
+- Schemas (annotations only; the gateway does not read them): branch titles and placeholders in
+  `request-transform.json`; description, title and placeholder for `cache.query`.
+- Console: `pnpm lint`, `pnpm typecheck`, `pnpm test` 96/96. `./gradlew build`, `:config-model:test` and
+  `:control-plane:test` green. No Java change, so `nativeTest` was not rerun.
+- e2e: OIDC suite 12/12 after rebuilding the control-plane and console images with the form change. It ran before
+  the hint and validation follow-ups, and no e2e test opens these two plugin forms.
+
 ## Known blockers
 
 - BLOCKED: reference benchmark host. The spec's reference host (2 vCPU / 4 GB, Linux) and a separate
