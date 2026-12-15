@@ -4,7 +4,7 @@ import { useChangeSet, useList, useMe, useStage } from '../api/hooks';
 import type { StagedOp, StoredObject } from '../api/types';
 import { useActiveChangeSet } from '../components/ActiveChangeSet';
 import { isPublished, PublishBadge, savedVersion, withPublished } from '../components/Publish';
-import { ProblemAlert, Loading, Time } from '../components/ui';
+import { DocsLink, ProblemAlert, Loading, Time } from '../components/ui';
 import { kindBySlug, type KindDef } from '../kinds';
 import { can } from '../roles';
 import { NotFound } from './NotFound';
@@ -25,7 +25,10 @@ export function ObjectsPage() {
   return (
     <section aria-labelledby="page-title">
       <div className="page-head">
-        <h1 id="page-title">{kind.label}</h1>
+        <div className="head-title">
+          <h1 id="page-title">{kind.label}</h1>
+          <DocsLink topic={kind.slug} title={kind.label} />
+        </div>
         {canWrite && <Link className="btn btn-primary" to={`/objects/${kind.slug}/new`}>New {kind.singular}</Link>}
       </div>
       <ProblemAlert error={list.error} />

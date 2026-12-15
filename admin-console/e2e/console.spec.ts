@@ -296,18 +296,33 @@ test('a route is unpublished and published again; gateways follow each publish',
   await untilGateways(`/${dark}`, (s) => s !== 200);
 });
 
-test('docs explain each object and the tutorial links to the forms', async ({ browser }) => {
+test('docs have one page per topic, linked from the pages, and are accessible', async ({ browser }) => {
   const { page } = await session(browser, 'viewer');
   await page.goto('/objects/upstreams');
-  // Pages carry no how-to text; the docs are one click away in the side navigation.
+  // Pages carry no how-to text; each has a short link to its docs page.
   await expect(page.getByRole('link', { name: /How to configure/ })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Docs and tutorials' }).click();
-  await page.getByRole('navigation', { name: 'Topics' }).getByRole('link', { name: 'Upstreams' }).click();
-  await expect(page.getByRole('heading', { name: 'Upstreams', level: 2 })).toBeInViewport();
-  await expectAccessible(page, 'docs');
+  await page.getByRole('link', { name: 'Docs: Upstreams' }).click();
+  await expect(page).toHaveURL(/\/docs\/upstreams$/);
+  await expect(page.getByRole('heading', { name: 'Upstreams', level: 2 })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Settings of Upstreams' })).toBeVisible();
+  await expectAccessible(page, 'docs topic');
+  // Other topics are one click away in the sidebar, and only the chosen one shows.
+  await page.getByRole('navigation', { name: 'Topics' }).getByRole('link', { name: 'Routes' }).click();
+  await expect(page.getByRole('heading', { name: 'Routes', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Upstreams', level: 2 })).toHaveCount(0);
   await page.getByLabel('Search the docs').fill('origin');
-  await expect(page.getByRole('heading', { name: 'CORS', level: 2 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Routes', level: 2 })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Topics' }).getByRole('link', { name: /^cors:/ })).toBeVisible();
+  // A tutorial, the overview and a plugin from the catalog.
+  await page.goto('/docs/tutorial-jwt');
+  await expect(page.getByRole('heading', { name: 'Protect an API with JWT and roles', level: 2 })).toBeVisible();
+  await expectAccessible(page, 'docs tutorial');
+  await page.goto('/docs');
+  await expectAccessible(page, 'docs overview');
+  await page.goto('/plugins');
+  await page.getByRole('link', { name: 'Docs: jwt' }).click();
+  await expect(page.getByRole('heading', { name: /^jwt:/, level: 2 })).toBeVisible();
+  await page.goto('/docs#routes');
+  await expect(page).toHaveURL(/\/docs\/routes$/);
 });
 
 test('publisher rolls the change back and the gateways drop the route', async ({ browser }) => {

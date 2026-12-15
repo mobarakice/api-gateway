@@ -61,10 +61,14 @@ The full walkthrough, with the console and API forms of each step, is in the use
   (name and the list's columns, on the current page). The routes list also has a **Status** column, an
   **All | Published | Unpublished** filter and a **Publish** / **Unpublish** button per row
   ([ADR 0029](../adr/0029-route-publish-dashboard-docs.md)); without a selected change set the button is disabled.
-- **Docs and tutorials** (`/docs`): how the objects fit together, a step-by-step "expose your first API"
-  tutorial, and a short section per object kind, plugin family, CORS, rate limiting and settings, with a search
-  box, in the side menu. Pages themselves carry no intro or how-to text. The reference pages under `docs/` stay
-  the authority.
+- **Docs and tutorials** (`/docs`, one page per topic at `/docs/<topic>`): an overview, how the objects fit
+  together, five step-by-step tutorials (first API, JWT and roles, per-consumer rate limits, CORS and caching,
+  safe rollout and rollback), and one page for every object kind, every plugin and Settings. Each of those has
+  the same parts: what it is, a table of every setting with its default and meaning, steps in the console, and
+  a checked example. A search box in the sidebar matches titles, keywords and setting names. Lists, forms,
+  Settings and the plugin catalog carry a short **Docs** link to their page; the pages themselves carry no
+  how-to text. The text is written in plain words for people new to gateways. The reference pages under `docs/`
+  stay the authority.
 
 ## Editing objects
 

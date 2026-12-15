@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { Component, useEffect, useRef, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { describe } from '../api/errors';
 import { ApiError } from '../api/client';
 import type { Json } from '../api/types';
@@ -106,4 +107,33 @@ export function Time({ at }: { at: string | undefined }) {
   }
   const d = new Date(at);
   return <time dateTime={at} title={at}>{Number.isNaN(d.getTime()) ? at : d.toLocaleString()}</time>;
+}
+
+/** Link to a docs page. The visible text is short; the accessible name says which page. */
+export function DocsLink({ topic, title }: { topic: string; title: string }) {
+  return <Link className="doc-link" to={`/docs/${topic}`} aria-label={`Docs: ${title}`}>Docs</Link>;
+}
+
+/**
+ * Catches a lazy chunk that fails to load (for example after a redeploy removed the old file), so the rest of
+ * the console keeps working and the user can reload.
+ */
+export class ChunkBoundary extends Component<{ what: string; children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  override render() {
+    if (!this.state.failed) {
+      return this.props.children;
+    }
+    return (
+      <div className="alert alert-error" role="alert">
+        <p>The {this.props.what} could not be loaded. The console may have been updated.</p>
+        <button type="button" className="btn" onClick={() => { window.location.reload(); }}>Reload</button>
+      </div>
+    );
+  }
 }

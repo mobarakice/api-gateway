@@ -60,7 +60,7 @@
     "name": {
       "type": "string",
       "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,256}$",
-      "not": { "pattern": "^(?i)(connection|keep-alive|proxy-connection|te|trailer|transfer-encoding|upgrade|content-length|host|http2-settings|x-consumer-id|x-consumer-username|x-tenant-id|x-authenticated-user|x-credential-identifier|x-forwarded-for|forwarded|x-request-id)$" }
+      "not": { "pattern": "^([Cc][Oo][Nn][Nn][Ee][Cc][Tt][Ii][Oo][Nn]|[Kk][Ee][Ee][Pp]-[Aa][Ll][Ii][Vv][Ee]|[Pp][Rr][Oo][Xx][Yy]-[Cc][Oo][Nn][Nn][Ee][Cc][Tt][Ii][Oo][Nn]|[Tt][Ee]|[Tt][Rr][Aa][Ii][Ll][Ee][Rr]|[Tt][Rr][Aa][Nn][Ss][Ff][Ee][Rr]-[Ee][Nn][Cc][Oo][Dd][Ii][Nn][Gg]|[Uu][Pp][Gg][Rr][Aa][Dd][Ee]|[Cc][Oo][Nn][Tt][Ee][Nn][Tt]-[Ll][Ee][Nn][Gg][Tt][Hh]|[Hh][Oo][Ss][Tt]|[Hh][Tt][Tt][Pp]2-[Ss][Ee][Tt][Tt][Ii][Nn][Gg][Ss]|[Xx]-[Cc][Oo][Nn][Ss][Uu][Mm][Ee][Rr]-[Ii][Dd]|[Xx]-[Cc][Oo][Nn][Ss][Uu][Mm][Ee][Rr]-[Uu][Ss][Ee][Rr][Nn][Aa][Mm][Ee]|[Xx]-[Tt][Ee][Nn][Aa][Nn][Tt]-[Ii][Dd]|[Xx]-[Aa][Uu][Tt][Hh][Ee][Nn][Tt][Ii][Cc][Aa][Tt][Ee][Dd]-[Uu][Ss][Ee][Rr]|[Xx]-[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll]-[Ii][Dd][Ee][Nn][Tt][Ii][Ff][Ii][Ee][Rr]|[Xx]-[Ff][Oo][Rr][Ww][Aa][Rr][Dd][Ee][Dd]-[Ff][Oo][Rr]|[Ff][Oo][Rr][Ww][Aa][Rr][Dd][Ee][Dd]|[Xx]-[Rr][Ee][Qq][Uu][Ee][Ss][Tt]-[Ii][Dd])$" }
     }
   }
 }

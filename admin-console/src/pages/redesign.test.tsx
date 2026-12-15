@@ -1,6 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ChunkBoundary } from '../components/ui';
 import { fakeApi, renderAt } from '../test-utils';
 import { DashboardPage } from './DashboardPage';
 import { DocsPage } from './DocsPage';
@@ -71,12 +72,13 @@ describe('publishing routes from the list', () => {
     expect(button).toHaveAttribute('title', 'Select a change set first');
   });
 
-  it('has no intro or docs link, and filters the rows by name or column', async () => {
+  it('has no intro text, links to its docs page, and filters the rows by name or column', async () => {
     fakeApi('viewer', { 'GET routes': { items: [route, dark] } });
     const user = userEvent.setup();
     renderAt('/objects/routes', '/objects/:slug', <ObjectsPage />);
     expect(await screen.findByRole('link', { name: 'a' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /How to configure/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Docs: Routes' })).toHaveAttribute('href', '/docs/routes');
     await user.type(screen.getByRole('searchbox', { name: 'Filter routes' }), 'D');
     expect(screen.queryByRole('link', { name: 'a' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'd' })).toBeInTheDocument();
@@ -166,18 +168,66 @@ describe('dashboard', () => {
 });
 
 describe('docs', () => {
-  it('has a section per object kind and filters topics', async () => {
+  it('lists every topic on the overview and opens one page per topic', async () => {
     const user = userEvent.setup();
-    renderAt('/docs', '/docs', <DocsPage />);
-    for (const id of ['first-api', 'upstreams', 'services', 'routes', 'consumers', 'plugins', 'cors', 'settings',
-      'plugin-configs', 'global-plugins', 'authz-policies', 'revoked-tokens', 'cache-purges', 'certificates']) {
-      expect(document.getElementById(id), id).not.toBeNull();
+    renderAt('/docs', '/docs/:topic?', <DocsPage />);
+    expect(screen.getByRole('heading', { name: 'Docs and tutorials', level: 1 })).toBeInTheDocument();
+    // Every overview group is a region named by its heading (ids with no spaces).
+    for (const g of ['Get started', 'Tutorials', 'Traffic', 'Access', 'Plugins', 'Platform']) {
+      expect(screen.getByRole('region', { name: g })).toBeInTheDocument();
     }
+    for (const id of ['first-api', 'tutorial-jwt', 'upstreams', 'services', 'routes', 'consumers', 'plugins',
+      'plugin-configs', 'global-plugins', 'cors', 'jwt', 'rate-limit', 'authz-policies', 'revoked-tokens',
+      'cache-purges', 'certificates', 'settings']) {
+      expect(document.querySelector(`.docs-body a[href="/docs/${id}"]`), id).not.toBeNull();
+    }
+    await user.click(document.querySelector('.docs-body a[href="/docs/upstreams"]') as HTMLElement);
+    expect(await screen.findByRole('heading', { name: 'Upstreams', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What it is', level: 3 })).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Settings of Upstreams' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Set it up in the console', level: 3 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Examples', level: 3 })).toBeInTheDocument();
+    // Only that page's content shows, and the pager leads to its neighbours.
+    expect(screen.queryByRole('heading', { name: 'CORS', level: 2 })).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Previous and next topic' })).toBeInTheDocument();
+  });
+
+  it('opens a topic from its address, sends old #anchors to it, and says when a page is missing', () => {
+    renderAt('/docs/cors', '/docs/:topic?', <DocsPage />);
+    expect(screen.getByRole('heading', { name: /^cors:/, level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^cors:/ })).toHaveAttribute('aria-current', 'page');
+    cleanup();
+    renderAt('/docs/nope', '/docs/:topic?', <DocsPage />);
+    expect(screen.getByRole('status')).toHaveTextContent('There is no docs page called “nope”');
+    cleanup();
+    renderAt('/docs#routes', '/docs/:topic?', <DocsPage />);
+    expect(screen.getByRole('heading', { name: 'Routes', level: 2 })).toBeInTheDocument();
+  });
+
+  it('searches titles, keywords and setting names', async () => {
+    const user = userEvent.setup();
+    renderAt('/docs', '/docs/:topic?', <DocsPage />);
+    const nav = screen.getByRole('navigation', { name: 'Topics' });
     await user.type(screen.getByLabelText('Search the docs'), 'origin');
-    expect(screen.getByRole('heading', { name: 'CORS', level: 2 })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Upstreams', level: 2 })).not.toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: /^cors:/ })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Upstreams' })).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Search the docs'));
+    await user.type(screen.getByLabelText('Search the docs'), 'hashKey');
+    expect(within(nav).getByRole('link', { name: 'Upstreams' })).toBeInTheDocument();
     await user.clear(screen.getByLabelText('Search the docs'));
     await user.type(screen.getByLabelText('Search the docs'), 'zzz');
     expect(screen.getByRole('status')).toHaveTextContent('Nothing matches');
+  });
+});
+
+describe('lazy chunks', () => {
+  it('show a reload message instead of a blank console when a chunk fails to load', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    function Broken(): never {
+      throw new Error('Failed to fetch dynamically imported module');
+    }
+    render(<ChunkBoundary what="docs"><Broken /></ChunkBoundary>);
+    expect(screen.getByRole('alert')).toHaveTextContent('The docs could not be loaded.');
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
   });
 });

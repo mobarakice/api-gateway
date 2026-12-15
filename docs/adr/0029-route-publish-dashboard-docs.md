@@ -52,6 +52,32 @@ Dashboard counts:
   the console's kind slugs, so every list links to `/docs#<slug>`. Field names follow the schemas. Reference
   detail stays in `docs/`; the page links to the forms, not to repository files.
 
+### Amendment (2026-12-15): one docs page per topic
+
+The single long page is replaced by `/docs` (overview) and `/docs/<topic>`, one page per object kind, plugin and
+Settings, plus concepts, change sets, troubleshooting and five tutorials. Topic IDs are the kind slugs, plugin
+names and `settings`; `/docs#<id>` redirects to `/docs/<id>`.
+
+- **Content is data.** `admin-console/src/docs/topics/*.tsx` hold typed topics (`model.ts`): intro, a row per
+  setting (type, required, default, allowed values, meaning), steps, and examples as JSON values. `TopicView`
+  renders every page with the same headings, so a reader always finds what it is, the settings table, console
+  steps and an example in the same place.
+- **Docs cannot drift from the schemas.** `docs.test.tsx` walks each object and plugin schema in `config-model`
+  and fails if a setting has no row, a row names a setting that does not exist, or a required flag, default or
+  allowed list differs. Every example is validated against its schema. Every `/docs/...` and `/objects/...` link
+  must lead to a real page.
+- **Docs links.** Lists, object pages, Settings and each plugin catalog row link to their page (`DocsLink`).
+- **Loading.** `App` loads the docs with `React.lazy`, so the text is a separate chunk (111.2 KB, gzip 28.7 KB).
+  The main chunk goes from 471.0 KB to 453.4 KB (gzip 137.5 KB to 132.8 KB) and the stylesheet from 15.2 KB to
+  15.9 KB (`vite build`, 2026-12-15).
+- **Schema patterns are portable.** `headers.json` and `request-transform.json` forbade header names with a
+  Java-style `(?i)` pattern, which JavaScript rejects, so the console's validator threw on those two plugins. The
+  pattern now spells each name with `[Aa]` classes (same meaning, both dialects). The gateway does not read these
+  patterns: the factories enforce the same lists in code. `schema.test.tsx` compiles every schema `pattern` as a
+  JavaScript regular expression.
+- **Load failures.** A lazy chunk (docs, JSON editor) that fails to load shows a reload message
+  (`ChunkBoundary`) instead of unmounting the console.
+
 ## Performance
 A disabled route costs nothing per request: it is not in the router. A compile still instantiates its plugins,
 as before. `/summary` reads the config prefixes once per call; the dashboard polls it every 15 s.

@@ -22,7 +22,7 @@ if you change a command, module, or convention, update this file in the same com
 | `gateway-app/` | `main`, wiring, Native Image metadata |
 | `control-plane/` | Admin API (Vert.x, `api/`), auth + roles (`auth/`: OIDC, or local users file + etcd sessions when no IdP is configured, ADR 0025), change sets, dry-run validation and single-txn publish/rollback, expired-revocation sweeper (`changes/`, ADR 0020, 0026), audit (`audit/`, ADR 0021), etcd store (`store/`), migrations |
 | `test-support/` | Test-only helpers: throwaway PKI (`TestPki`), etcd Testcontainers cluster/node (`EtcdTestCluster`, `EtcdTestNode`) with TLS + auth + gateway and control-plane roles, fixed ports, kill/restart/pause; Redis node (`RedisTestNode`, ACL user, pause/resume). Never shipped |
-| `admin-console/` | React 19 + TypeScript (strict) + Vite console (pnpm; not a Gradle project; ADR 0022): `src/api` (client, TanStack Query hooks), `src/auth` (OIDC code + PKCE, memory-only tokens), `src/schema` (JSON Schema forms + `@cfworker/json-schema`), `src/forms` (object forms from the kind schemas, Form/JSON switch), `src/editor` (CodeMirror 6 JSON editor with schema suggestions, lazy-loaded, mounted in a shadow root for the CSP; ADR 0028), `src/pages` (dashboard from `GET /admin/v1/summary`, route Publish/Unpublish, in-console docs at `/docs` with section IDs = kind slugs; ADR 0029); Playwright e2e in `e2e/` |
+| `admin-console/` | React 19 + TypeScript (strict) + Vite console (pnpm; not a Gradle project; ADR 0022): `src/api` (client, TanStack Query hooks), `src/auth` (OIDC code + PKCE, memory-only tokens), `src/schema` (JSON Schema forms + `@cfworker/json-schema`), `src/forms` (object forms from the kind schemas, Form/JSON switch), `src/editor` (CodeMirror 6 JSON editor with schema suggestions, lazy-loaded, mounted in a shadow root for the CSP; ADR 0028), `src/pages` (dashboard from `GET /admin/v1/summary`, route Publish/Unpublish; ADR 0029), `src/docs` (in-console docs: one typed topic per object kind, plugin and Settings, served at `/docs/<topic>` with topic IDs = kind slugs and plugin names; `docs.test.tsx` fails when a schema field, default, allowed value or example and its topic disagree); Playwright e2e in `e2e/` |
 | `integration-tests/`, `benchmarks/` | Testcontainers suites; JMH and load scenarios |
 | `deployment/docker/` | Multi-stage Dockerfiles: `*.native.Dockerfile` (GraalVM build stage → distroless, uid 10001; default), `*.jvm.Dockerfile`, console; `etcd-tools/` (etcdctl/etcdutl + rclone, `etcd-ops` backup/restore/defrag). `compose.yml` = local stack (etcd TLS+auth, Redis, echo, 2 gateways, control plane, Keycloak, console, Prometheus, Grafana, Jaeger) on native images, `compose.jvm.yml` override for JVM images; init service writes certs/passwords to git-ignored `docker/.local/` |
 | `deployment/kubernetes/` | Kustomize `base/` (gateway, control-plane, console, etcd StatefulSet + backup/defrag CronJobs, NetworkPolicies, PSA restricted), `components/monitoring` (PodMonitors, generated PrometheusRule), `overlays/{dev,staging,prod}`, `validate.sh`, `scripts/` (kind cluster, dev secrets, token minting, seed, drain test, backup/restore rehearsal). ADR 0024; `docs/operations/kubernetes.md`, `etcd-backup-restore.md` |
@@ -120,7 +120,9 @@ For anything in the request path or config worker, also run the native build and
   anything when `PluginContext.validationOnly()` is true.
 - Validate value size and transaction op count before writing; etcd rejects oversized requests.
 - A changed route, service or upstream field, default or range updates `docs/config/` and the object schema in
-  `config-model/.../schemas/objects/` (`ObjectSchemasTest` fails on a field or default mismatch).
+  `config-model/.../schemas/objects/` (`ObjectSchemasTest` fails on a field or default mismatch) and its console
+  docs topic in `admin-console/src/docs/topics/` (`docs.test.tsx` fails on a mismatch). Write docs text in plain
+  words: no jargon, and explain a needed term once on the page.
 - Key-schema changes need a versioned migration in `control-plane` and a bump of `meta/schema-version`.
 - Secrets: hash credentials; envelope-encrypt anything that must be recoverable. Never store plaintext.
   API keys: `credentials/{consumerId}/{id}` holds `keyId` + `sha256$salt$digest` (ADR 0015).
@@ -138,7 +140,8 @@ For anything in the request path or config worker, also run the native build and
   identity headers (`x-consumer-id`, `x-tenant-id`, ...) are set only there and always stripped inbound.
   Tenant routes must have one in their chain.
 - The gateway and the control plane validate against the same schema file. Change the schema and
-  you must update: validation tests, the plugin's doc page, and any console form overrides.
+  you must update: validation tests, the plugin's doc page, its console docs topic (`admin-console/src/docs/topics/`,
+  one row per setting), and any console form overrides.
 - Each plugin has a page `docs/plugins/<name>.md` and a row in `docs/plugins/README.md`; update both with it.
 - Every new plugin needs unit tests, a JVM + native integration test, and a microbenchmark if it
   runs on every request.

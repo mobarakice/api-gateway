@@ -32,6 +32,42 @@ function Harness({ schema, errors, initial }: { schema: Schema; errors?: Map<str
   );
 }
 
+describe('schema patterns', () => {
+  // The browser validator compiles every `pattern` as a JavaScript regular expression (JSON Schema's dialect), so
+  // Java-only syntax such as an inline `(?i)` flag would make it throw. Spell case-insensitive names as [Aa] classes.
+  const ROOT = join(import.meta.dirname, '../../../config-model/src/main/resources/schemas');
+  const patterns = (v: unknown, at: string, out: [string, string][]): [string, string][] => {
+    if (Array.isArray(v)) {
+      v.forEach((x, i) => { patterns(x, `${at}[${i}]`, out); });
+    } else if (typeof v === 'object' && v !== null) {
+      for (const [k, x] of Object.entries(v)) {
+        if (k === 'pattern' && typeof x === 'string') {
+          out.push([at, x]);
+        } else {
+          patterns(x, `${at}.${k}`, out);
+        }
+      }
+    }
+    return out;
+  };
+  it.each(['plugins', 'objects'])('every pattern in %s compiles in JavaScript', (dir) => {
+    for (const f of readdirSync(join(ROOT, dir)).filter((n) => n.endsWith('.json'))) {
+      for (const [at, p] of patterns(JSON.parse(readFileSync(join(ROOT, dir, f), 'utf8')), f, [])) {
+        expect(() => new RegExp(p, 'u'), `${at}: ${p}`).not.toThrow();
+      }
+    }
+  });
+
+  it('refuses connection headers in any letter case', () => {
+    const headers = schemas.headers;
+    expect(headers).toBeDefined();
+    for (const name of ['host', 'Host', 'CONTENT-LENGTH', 'Transfer-Encoding']) {
+      expect(validate(headers as Schema, { request: { set: { [name]: 'x' } } }).size, name).toBeGreaterThan(0);
+    }
+    expect(validate(headers as Schema, { request: { set: { 'X-Host-Name': 'x' } } }).size).toBe(0);
+  });
+});
+
 describe('plugin schemas', () => {
   it('every built-in plugin schema renders as a form (root is an object)', () => {
     expect(Object.keys(schemas).sort()).toEqual(['authz', 'cache', 'cors', 'header-blocker', 'headers',

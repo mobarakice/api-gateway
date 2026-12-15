@@ -7,7 +7,7 @@ import type { Json, JsonObject, StagedOp, StoredObject } from '../api/types';
 import { useActiveChangeSet } from '../components/ActiveChangeSet';
 import { TextInput } from '../components/fields';
 import { NewChangeSetDialog } from '../components/Layout';
-import { Dialog, ErrorSummary, Loading, ProblemAlert, Time } from '../components/ui';
+import { Dialog, DocsLink, ErrorSummary, Loading, ProblemAlert, Time } from '../components/ui';
 import { isPublished, PublishBadge, savedVersion, withPublished } from '../components/Publish';
 import { ObjectForm, PluginSelect } from '../forms/ObjectForm';
 import { docValue, ObjectJsonEditor } from '../forms/ObjectJsonEditor';
@@ -346,6 +346,7 @@ export function ObjectPage() {
     <section aria-labelledby="page-title">
       <p className="crumbs">
         <Link to={`/objects/${kind.slug}`}><span aria-hidden="true">‹ </span>{kind.label}</Link>
+        {' '}<DocsLink topic={kind.slug} title={kind.label} />
       </p>
       <h1 id="page-title">{isNew ? `New ${kind.singular}` : `${kind.singular[0]?.toUpperCase() ?? ''}${kind.singular.slice(1)} ${id}`}</h1>
       <ObjectEditor key={`${kind.slug}/${id ?? ''}`} kind={kind} apiPath={apiPath} isNew={isNew} id={id}

@@ -1,5 +1,5 @@
 import { usePlugins } from '../api/hooks';
-import { Loading, ProblemAlert } from '../components/ui';
+import { DocsLink, Loading, ProblemAlert } from '../components/ui';
 
 export function PluginsPage() {
   const plugins = usePlugins();
@@ -11,7 +11,7 @@ export function PluginsPage() {
         <table>
           <caption className="visually-hidden">Plugins</caption>
           <thead><tr><th scope="col">Plugin</th><th scope="col">Description</th><th scope="col">Phases</th>
-            <th scope="col">Priority</th><th scope="col">Version</th></tr></thead>
+            <th scope="col">Priority</th><th scope="col">Version</th><th scope="col">Help</th></tr></thead>
           <tbody>
             {(plugins.data ?? []).map((p) => (
               <tr key={p.name}>
@@ -20,6 +20,7 @@ export function PluginsPage() {
                 <td>{p.phases.join(', ')}</td>
                 <td>{p.priority}</td>
                 <td>{p.version}</td>
+                <td><DocsLink topic={p.name} title={p.name} /></td>
               </tr>
             ))}
           </tbody>

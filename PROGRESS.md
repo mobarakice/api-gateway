@@ -879,6 +879,29 @@ Checks (2026-12-09; this host has no GraalVM toolchain, so Gradle ran in
 - e2e: OIDC suite 12/12 after rebuilding the control-plane and console images with the form change. It ran before
   the hint and validation follow-ups, and no e2e test opens these two plugin forms.
 
+## Console: one docs page per topic, tutorials, Docs links (2026-12-15; Linux x86_64, Node 22 in the `node:22` container)
+
+- Docs: `/docs` is an overview and `/docs/<topic>` shows one page per object kind, plugin and Settings (what it is,
+  settings table with default and meaning, console steps, validated examples), plus concepts, change sets,
+  troubleshooting and five tutorials (first API, JWT and roles, per-consumer rate limits, CORS and caching, safe
+  rollout and rollback). Content in `admin-console/src/docs/`. `/docs#id` redirects. `DocsLink` on lists, object
+  pages, Settings and the plugin catalog. ADR 0029 amendment, `docs/operations/admin-console.md`, CLAUDE.md.
+- Review fixes: the authz example no longer trusts `X-Forwarded-For` (headers can be faked; the docs now say so),
+  overview region ids have no spaces (axe), and a failed docs chunk shows a reload message (`ChunkBoundary`)
+  instead of a blank console; the lazy JSON editor uses the same boundary.
+- Console: `tsc`, `eslint --max-warnings=0` and `vitest run` 150/150 (new `docs.test.tsx`: every schema setting
+  documented with matching required/default/allowed values, every example valid against its schema, every link
+  resolves; docs page tests rewritten). `vite build`: main chunk 471.0 KB to 453.4 KB, docs chunk 111.2 KB.
+- BLOCKED: the Playwright e2e (`docs have one page per topic, ...`, axe on `/docs`, a topic and a tutorial) is
+  updated but was not run: it needs the Compose stack with Keycloak. Run `pnpm e2e`. The tutorials were checked
+  against the form labels in the source, not by clicking through them in a browser.
+- BLOCKED: `./gradlew build`, `:config-model:test`, `:gateway-plugins:test`, `nativeTest`: this host has Oracle JDK
+  25 but not GraalVM (`nativeImageCapable` toolchain not found). No Java code changed; no Java test reads the two
+  edited patterns.
+- Schemas (annotations only; the gateway enforces the same lists in code): the forbidden-header-name pattern in
+  `headers.json` and `request-transform.json` used Java's `(?i)`, which made the console validator throw on those
+  plugins. Now spelled with `[Aa]` classes; new test compiles every schema pattern as a JavaScript regex.
+
 ## Known blockers
 
 - BLOCKED: reference benchmark host. The spec's reference host (2 vCPU / 4 GB, Linux) and a separate

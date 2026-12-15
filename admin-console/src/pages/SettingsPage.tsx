@@ -1,3 +1,4 @@
+import { DocsLink } from '../components/ui';
 import type { KindDef } from '../kinds';
 import { ObjectEditor } from './ObjectPage';
 
@@ -12,7 +13,10 @@ const SETTINGS: KindDef = {
 export function SettingsPage() {
   return (
     <section aria-labelledby="page-title">
-      <h1 id="page-title">Settings</h1>
+      <div className="head-title">
+        <h1 id="page-title">Settings</h1>
+        <DocsLink topic="settings" title="Settings" />
+      </div>
       <ObjectEditor kind={SETTINGS} apiPath="settings" key_="meta/settings" id="settings" isNew={false} allowMissing />
     </section>
   );

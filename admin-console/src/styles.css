@@ -324,9 +324,11 @@ a.stat:hover { border-color: var(--accent); }
 .docs-nav-group { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--muted); margin: 0.75rem 0 0.15rem; }
 .docs-body { flex: 999 1 30rem; min-width: 0; max-width: 52rem; line-height: 1.5; }
-.doc-topic { padding-top: 0.25rem; margin-bottom: 1.25rem; scroll-margin-top: 0.5rem; }
-.doc-topic h2 { font-size: 1.2rem; }
-.doc-topic h3 { font-size: 1rem; margin: 0.5rem 0 0.15rem; }
+.doc-topic { padding-top: 0.25rem; margin-bottom: 1.25rem; }
+.doc-topic h2 { font-size: 1.3rem; }
+.doc-topic h2:focus { outline: none; }
+.doc-topic h3 { font-size: 1.05rem; margin: 1.1rem 0 0.25rem; }
+.doc-topic h4 { font-size: 0.95rem; margin: 0.5rem 0 0.15rem; }
 .doc-code {
   background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 0.7rem;
   white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.35rem 0 0.5rem;
@@ -335,7 +337,7 @@ a.stat:hover { border-color: var(--accent); }
 .doc-step { display: flex; gap: 0.75rem; padding: 0.6rem 0.8rem; background: var(--surface);
   border: 1px solid var(--border); border-radius: 8px; }
 .doc-step > div { min-width: 0; flex: 1; }
-.doc-step h3 { margin-top: 0.1rem; }
+.doc-step h4 { margin-top: 0.1rem; }
 .doc-step p { margin: 0.2rem 0; }
 .doc-step-n {
   flex: 0 0 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--accent); color: var(--accent-text);
@@ -345,3 +347,17 @@ a.stat:hover { border-color: var(--accent); }
   border: 1px solid var(--border); border-radius: 8px; }
 .doc-flow span:not([aria-hidden]) { padding: 0.2rem 0.6rem; border-radius: 5px; border: 1px solid var(--border); }
 .doc-flow .doc-flow-key { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+
+.doc-fields th[scope='row'] { white-space: nowrap; font-weight: 500; vertical-align: top; }
+.doc-fields td { vertical-align: top; }
+.doc-required { color: var(--accent); }
+.doc-values { color: var(--muted); }
+.doc-overview { list-style: none; margin: 0 0 0.5rem; padding: 0; }
+.doc-overview li { padding: 0.2rem 0; }
+.doc-pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2rem; padding-top: 0.75rem;
+  border-top: 1px solid var(--border); }
+.doc-example { margin-bottom: 0.75rem; }
+.docs-nav a[aria-current='page'] { font-weight: 700; }
+.doc-link { font-size: 0.85rem; white-space: nowrap; }
+.head-title { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
+.head-title h1 { margin: 0; }
