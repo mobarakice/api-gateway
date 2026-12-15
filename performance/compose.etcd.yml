@@ -1,0 +1,156 @@
+# etcd-backed scenarios for performance/ (config churn under load, config propagation). Overlay on
+# compose.bench.yml (same project and network), driven by performance/etcd-bench.sh:
+#   docker compose -f compose.bench.yml -f compose.etcd.yml --profile etcd up -d ...
+# Certificates, passwords and etcd roles come from the dev init image (deployment/docker/init), written to
+# performance/.local/etcd-stack (git-ignored). The control plane runs from its jvm-prod distribution and is not the
+# system under test. Gateways run the native-serial binary with the etcd config source (prefix /gw/bench/).
+x-etcd-gateway: &etcd-gateway
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  user: "10001:10001"
+  profiles: [etcd]
+  image: gcr.io/distroless/base-debian13:nonroot@sha256:a08d9054afbaf1af9b90fd02cdc7b32236319b5376d374505a41548d42b0c5db
+  entrypoint: ["/gateway", "-Xmx${GW_XMX:-320m}"]
+  depends_on:
+    etcd-auth: { condition: service_completed_successfully }
+  environment: &etcd-gateway-env
+    GW_ETCD_ENDPOINTS: https://etcd:2379
+    GW_ETCD_CA: /certs/ca.pem
+    GW_ETCD_USER: gateway
+    GW_ETCD_PASSWORD_FILE: /secrets/etcd-gateway
+    GW_ETCD_PREFIX: /gw/bench/
+    GW_LKG_DIR: /tmp/lkg
+    GW_ACCESS_LOG: errors
+    GW_EVENT_LOOPS: ${GW_LOOPS:-2}
+    GW_SHUTDOWN_GRACE_SECONDS: "1"
+  ulimits:
+    nofile: { soft: 1048576, hard: 1048576 }
+  tmpfs: [/tmp]
+  volumes:
+    - ./.local/etcd-stack/certs/ca.pem:/certs/ca.pem:ro
+    - ./.local/etcd-stack/secrets:/secrets:ro
+    - ./.local/bin/gateway-${VARIANT:-native-serial}:/gateway:ro
+
+services:
+  init:
+    image: apigw/dev-init:local
+    profiles: [etcd]
+    command: ["certs"]
+    volumes:
+      - ./.local/etcd-stack:/work
+      - ../deployment/docker/keycloak/realm.template.json:/realm.template.json:ro
+      - bench-etcd-data:/data/etcd
+      - bench-cp-data:/data/control-plane
+    networks: [bench]
+
+  etcd:
+    image: gcr.io/etcd-development/etcd:v3.7.3
+    profiles: [etcd]
+    read_only: true
+    cap_drop: [ALL]
+    user: "10001:10001"
+    cpuset: ${ETCD_CPUS:-6}
+    mem_limit: 2g
+    depends_on: { init: { condition: service_completed_successfully } }
+    command:
+      - etcd
+      - --name=etcd
+      - --data-dir=/var/lib/etcd/data
+      - --listen-client-urls=https://0.0.0.0:2379
+      - --advertise-client-urls=https://etcd:2379
+      - --cert-file=/certs/server.pem
+      - --key-file=/certs/server-key.pem
+      - --auth-token=simple
+      - --max-txn-ops=128
+      - --quota-backend-bytes=2147483648
+    volumes:
+      - ./.local/etcd-stack/certs:/certs:ro
+      - bench-etcd-data:/var/lib/etcd
+    tmpfs: [/tmp]
+    networks:
+      bench: { ipv4_address: 10.89.0.50 }
+
+  etcd-auth:
+    image: apigw/dev-init:local
+    profiles: [etcd]
+    depends_on: { etcd: { condition: service_started } }
+    command: ["etcd-auth"]
+    environment: { GW_PREFIX: /gw/bench/ }
+    volumes: [./.local/etcd-stack:/work]
+    networks: [bench]
+
+  control-plane:
+    image: container-registry.oracle.com/graalvm/native-image:25.0.4-ol10
+    profiles: [etcd]
+    read_only: true
+    cap_drop: [ALL]
+    user: "10001:10001"
+    cpuset: ${CP_CPUS:-7}
+    mem_limit: 1g
+    depends_on: { etcd-auth: { condition: service_completed_successfully } }
+    entrypoint: ["/opt/control-plane/bin/control-plane"]
+    environment:
+      JAVA_OPTS: -Xmx384m
+      CP_HTTP_PORT: "9443"
+      CP_TLS_CERT: /certs/server.pem
+      CP_TLS_KEY: /certs/server-key.pem
+      CP_ETCD_ENDPOINTS: https://etcd:2379
+      CP_ETCD_CA: /certs/ca.pem
+      CP_ETCD_USER: control-plane
+      CP_ETCD_PASSWORD_FILE: /secrets/etcd-control-plane
+      CP_ETCD_PREFIX: /gw/bench/
+      CP_LOCAL_USERS_FILE: /secrets/admin-users
+      CP_LOCAL_SESSION_MINUTES: "120"
+      CP_AUDIT_FILE: /var/lib/control-plane/audit.jsonl
+    tmpfs: [/tmp]
+    volumes:
+      - ./.local/etcd-stack/certs:/certs:ro
+      - ./.local/etcd-stack/secrets:/secrets:ro
+      - bench-cp-data:/var/lib/control-plane
+      - ../control-plane/build/install/control-plane:/opt/control-plane:ro
+    networks: [bench]
+
+  # The gateway under load in the churn scenario (fixed address, pinned like the data-plane scenarios).
+  gw-etcd:
+    <<: *etcd-gateway
+    cpuset: ${GW_CPUS:-0-1}
+    mem_limit: ${GW_MEM:-4g}
+    environment:
+      <<: *etcd-gateway-env
+      GW_GATEWAY_ID: gw-etcd
+    networks:
+      bench: { ipv4_address: 10.89.0.11 }
+
+  # Propagation fleet: `--scale gw-fleet=N`; shares the gateway CPUs, idle apart from config updates.
+  gw-fleet:
+    <<: *etcd-gateway
+    cpuset: ${FLEET_CPUS:-0-5}
+    mem_limit: 256m
+    environment:
+      <<: *etcd-gateway-env
+      GW_EVENT_LOOPS: "1"
+      GW_XMX: 64m
+    entrypoint: ["/gateway", "-Xmx64m"]
+    networks: [bench]
+
+  cp-bench:
+    image: python:3.13-slim
+    profiles: [tools]
+    cpuset: ${CP_CPUS:-7}
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    entrypoint: ["python3", "-I", "/tools/cp_bench.py"]
+    environment:
+      CP_URL: https://control-plane:9443
+      CP_CA: /stack/certs/ca.pem
+      CP_USER: admin
+      CP_PASSWORD_FILE: /stack/bench-admin-password
+    volumes:
+      - ./tools:/tools:ro
+      - ./.local/etcd-stack:/stack:ro
+      - ${RESULT_DIR:-./.local/scratch}:/out
+    networks: [bench]
+
+volumes:
+  bench-etcd-data:
+  bench-cp-data:

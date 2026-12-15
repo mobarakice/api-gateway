@@ -27,7 +27,7 @@ if you change a command, module, or convention, update this file in the same com
 | `deployment/docker/` | Multi-stage Dockerfiles: `*.native.Dockerfile` (GraalVM build stage → distroless, uid 10001; default), `*.jvm.Dockerfile`, console; `etcd-tools/` (etcdctl/etcdutl + rclone, `etcd-ops` backup/restore/defrag). `compose.yml` = local stack (etcd TLS+auth, Redis, echo, 2 gateways, control plane, Keycloak, console, Prometheus, Grafana, Jaeger) on native images, `compose.jvm.yml` override for JVM images; init service writes certs/passwords to git-ignored `docker/.local/` |
 | `deployment/kubernetes/` | Kustomize `base/` (gateway, control-plane, console, etcd StatefulSet + backup/defrag CronJobs, NetworkPolicies, PSA restricted), `components/monitoring` (PodMonitors, generated PrometheusRule), `overlays/{dev,staging,prod}`, `validate.sh`, `scripts/` (kind cluster, dev secrets, token minting, seed, drain test, backup/restore rehearsal). ADR 0024; `docs/operations/kubernetes.md`, `etcd-backup-restore.md` |
 | `deployment/observability/` | Prometheus scrape config, recording/alert rules + promtool tests, Grafana dashboard JSON and provisioning. Runbooks: `docs/operations/observability.md` |
-| `performance/` | k6/wrk2 scripts and raw results |
+| `performance/` | M10 load harness (all in Docker): `prepare.sh`, `run.sh` (one point), `sweep.sh` (max RPS), `campaign.sh`, `analyze.py`, `compose.bench.yml` (cpuset layout), `compose.etcd.yml` (churn/propagation), wrk2/k6 scripts, raw results. Method: `docs/performance/method.md` |
 | `docs/` | Index and reading order in `docs/README.md` (add new pages there). Architecture, ADRs (`docs/adr/`), API (OpenAPI), operations (reference + runbooks), `guides/` (task-oriented: Docker and Kubernetes deployment, user guide, config file; link to reference docs, don't copy), `security/`, `history/` (archived, not maintained). Paths are stable: alert runbooks and code link to them. `README.md` at the root is the entry point |
 
 ## Commands
@@ -46,6 +46,8 @@ GW_ETCD_ENDPOINTS=https://localhost:2379 GW_ETCD_CA=... GW_ETCD_USER=gateway GW_
 ./gradlew :gateway-app:nativeCompile # native binary -> gateway-app/build/native/nativeCompile/gateway
 ./gradlew nativeTest                 # unit tests as native images (config-model, gateway-config, core, proxy, plugins, app, control-plane)
 ./gradlew :benchmarks:jmh -Pjmh.args="RouterBenchmark -prof gc"   # JMH; results in benchmarks/build/results/jmh
+performance/gradlew-docker.sh build  # same wrapper inside the Oracle GraalVM 25 image (hosts without Oracle GraalVM)
+performance/prepare.sh all && performance/run.sh plain native-serial 20000   # load harness: docs/performance/method.md
 ./gradlew :gateway-app:installDist   # jvm-prod distribution -> gateway-app/build/install/gateway/
 gateway-app/build/native/nativeCompile/gateway check-etcd --help   # etcd connectivity/role check
 

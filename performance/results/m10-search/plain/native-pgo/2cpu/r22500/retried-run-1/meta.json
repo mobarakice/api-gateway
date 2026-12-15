@@ -1,0 +1,5 @@
+{"scenario":"plain","config":"plain","variant":"native-pgo","rate":22500,"gwCpus":"0-1",
+ "gwLoops":2,"conns":256,"threads":4,"warmupSeconds":30,"steadySeconds":120,
+ "script":"","path":"/hello","expect":"2xx","loadgen":"wrk2","tls":0,"k6H2":"0","readyMs":24,"readyWaitMs":0,
+ "steadyStartMs":1797154779659,"steadyEndMs":1797154899879,"artifactSha256":"cd10d8ccf9efaedb6b2e29fab176bbb768bcabc9c83bf6691885af5727324c78","wrk2Image":"apigw-bench/wrk2:44a94c1-mono",
+ "gitCommit":"2ec8304","gitDirty":true}

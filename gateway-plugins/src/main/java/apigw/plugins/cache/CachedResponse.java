@@ -16,9 +16,15 @@ record CachedResponse(String key, int status, String[] names, String[] values, B
     /** Everything but the body, known when the response head arrives. */
     record Builder(String key, int status, String[] names, String[] values, long storedAtMs, long freshUntilMs,
             long staleUntilMs, String[] tags) {
+        /**
+         * Stores an exact-size copy of {@code body}. The working buffer is preallocated (up to 16 KiB), and
+         * {@link #weight()} counts only the body's length, so keeping it would let each entry hold far more heap
+         * than the L1 budget accounts for. Found by the M10 cache-miss benchmark: about 16 KiB retained per
+         * 128-byte entry, so unique query strings could exhaust the heap long before L1 evicted anything.
+         */
         CachedResponse build(Buffer body) {
-            return new CachedResponse(key, status, names, values, body, storedAtMs, freshUntilMs, staleUntilMs,
-                    tags);
+            return new CachedResponse(key, status, names, values, ResponseCache.copy(body), storedAtMs, freshUntilMs,
+                    staleUntilMs, tags);
         }
     }
 

@@ -1,0 +1,550 @@
+05:19:08 [pipeline] sweep full native-pgo-g1 0-1
+== search: full native-pgo-g1 2cpu from 5000 req/s
+05:19:09 full direct direct r5000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 810.00us  99.000% 1.84ms Requests/sec: 4994.66
+05:21:41 full native-pgo-g1 2cpu r5000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.93ms  99.000% 1.98ms Requests/sec: 4994.57
+  -> rate 5000: rps 4994.57, added p99 0.1399999999999999, errors 0.0, valid True , pass True
+05:24:17 full direct direct r10000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 836.00us  99.000% 1.79ms Requests/sec: 9988.13
+05:26:50 full native-pgo-g1 2cpu r10000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.03ms  99.000% 2.36ms Requests/sec: 9988.08
+  -> rate 10000: rps 9988.08, added p99 0.5699999999999998, errors 0.0, valid True , pass True
+05:29:25 full direct direct r20000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 755.00us  99.000% 1.78ms Requests/sec: 19975.20
+05:31:58 full native-pgo-g1 2cpu r20000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.40ms  99.000% 17.26ms Requests/sec: 19975.08
+  -> rate 20000: rps 19975.08, added p99 15.480000000000002, errors 0.0, valid True , pass False
+  -> retrying 20000 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r20000/run-1 (done)
+05:34:33 full native-pgo-g1 2cpu r20000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.39ms  99.000% 21.02ms Requests/sec: 19975.00
+  -> rate 20000: rps 19975.0, added p99 19.24, errors 0.0, valid True , pass False
+05:37:09 full direct direct r15000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.86ms  99.000% 1.87ms Requests/sec: 14955.28
+05:39:42 full native-pgo-g1 2cpu r15000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.27ms  99.000% 6.93ms Requests/sec: 14954.96
+  -> rate 15000: rps 14954.96, added p99 5.06, errors 0.0, valid True , pass False
+  -> retrying 15000 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r15000/run-1 (done)
+05:42:18 full native-pgo-g1 2cpu r15000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.18ms  99.000% 7.64ms Requests/sec: 14981.87
+  -> rate 15000: rps 14981.87, added p99 5.77, errors 0.0, valid True , pass False
+05:44:53 full direct direct r12500 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 823.00us  99.000% 1.87ms Requests/sec: 12484.90
+05:47:25 full native-pgo-g1 2cpu r12500 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.40ms  99.000% 5.11ms Requests/sec: 12439.35
+  -> rate 12500: rps 12439.35, added p99 3.24, errors 0.0, valid True , pass False
+  -> retrying 12500 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r12500/run-1 (done)
+05:50:01 full native-pgo-g1 2cpu r12500 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.13ms  99.000% 2.84ms Requests/sec: 12484.68
+  -> rate 12500: rps 12484.68, added p99 0.9699999999999998, errors 0.0, valid True , pass True
+05:52:37 full direct direct r13800 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.86ms  99.000% 1.86ms Requests/sec: 13783.12
+05:55:09 full native-pgo-g1 2cpu r13800 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.31ms  99.000% 6.07ms Requests/sec: 13758.15
+  -> rate 13800: rps 13758.15, added p99 4.21, errors 0.0, valid True , pass False
+  -> retrying 13800 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r13800/run-1 (done)
+05:57:45 full native-pgo-g1 2cpu r13800 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.20ms  99.000% 4.86ms Requests/sec: 13783.08
+  -> rate 13800: rps 13783.08, added p99 3.0, errors 0.0, valid True , pass False
+06:00:21 full direct direct r13200 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.88ms  99.000% 2.02ms Requests/sec: 13160.66
+06:02:54 full native-pgo-g1 2cpu r13200 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.16ms  99.000% 3.40ms Requests/sec: 13183.84
+  -> rate 13200: rps 13183.84, added p99 1.38, errors 0.0, valid True , pass True
+== search result: max ~ 13200 req/s (first failure at 13800)
+== confirm 13200 req/s with the full protocol
+06:05:29 full direct direct r13200 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 848.00us  99.000% 1.87ms Requests/sec: 13193.56
+06:11:31 full direct direct r13200 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 0.89ms  99.000% 1.91ms Requests/sec: 13184.09
+06:17:33 full direct direct r13200 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 845.00us  99.000% 1.85ms Requests/sec: 13193.52
+06:23:36 full native-pgo-g1 2cpu r13200 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 1.26ms  99.000% 4.82ms Requests/sec: 13184.04
+06:29:41 full native-pgo-g1 2cpu r13200 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 1.13ms  99.000% 3.61ms Requests/sec: 13193.60
+06:35:46 full native-pgo-g1 2cpu r13200 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 1.31ms  99.000% 5.87ms Requests/sec: 13184.03
+  -> rate 13200: rps 13184.04, added p99 2.95, errors 0.0, valid True , pass False
+== confirm 12500 req/s with the full protocol
+06:41:51 full direct direct r12500 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 798.00us  99.000% 1.87ms Requests/sec: 12493.99
+06:47:53 full direct direct r12500 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 832.00us  99.000% 1.87ms Requests/sec: 12493.95
+06:53:55 full direct direct r12500 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 839.00us  99.000% 1.86ms Requests/sec: 12493.92
+06:59:59 full native-pgo-g1 2cpu r12500 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 1.14ms  99.000% 3.08ms Requests/sec: 12494.04
+07:06:03 full native-pgo-g1 2cpu r12500 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 1.18ms  99.000% 5.04ms Requests/sec: 12485.18
+07:12:08 full native-pgo-g1 2cpu r12500 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 1.08ms  99.000% 2.95ms Requests/sec: 12493.98
+  -> rate 12500: rps 12493.98, added p99 1.21, errors 0.0, valid True , pass True
+== latency at 70% of max: 8800 req/s
+07:18:13 full direct direct r8800 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 0.92ms  99.000% 2.03ms Requests/sec: 8783.37
+07:24:15 full direct direct r8800 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 797.00us  99.000% 1.84ms Requests/sec: 8795.87
+07:30:17 full direct direct r8800 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 1.02ms  99.000% 2.14ms Requests/sec: 8777.10
+07:36:20 full native-pgo-g1 2cpu r8800 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 1.03ms  99.000% 675.84ms  Socket errors: connect 0, read 0, write 0, timeout 256 Requests/sec: 400.87
+08:38:43 full native-pgo-g1 2cpu r8800 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 1.04ms  99.000% 4.43ms Requests/sec: 8795.84
+08:44:48 full native-pgo-g1 2cpu r8800 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 1.14ms  99.000% 4.55ms Requests/sec: 8789.40
+  -> rate 8800: rps 8789.4, added p99 2.52, errors 3.792648218099791e-05, valid True , pass False
+{"scenario":"full","variant":"native-pgo-g1","gwCpus":"0-1","searchMax":13200,"firstFailure":13800,"confirmedMax":12500,"at70":8800}
+08:50:53 [pipeline] sweep full jvm 0-1
+== search: full jvm 2cpu from 5000 req/s
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r5000/run-1 (done)
+08:50:54 full jvm 2cpu r5000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.00ms  99.000% 4.02ms Requests/sec: 4985.60
+  -> rate 5000: rps 4985.6, added p99 2.1799999999999997, errors 0.0, valid True , pass False
+  -> retrying 5000 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r5000/run-1 (done)
+08:53:31 full jvm 2cpu r5000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.01ms  99.000% 3.90ms Requests/sec: 4984.33
+  -> rate 5000: rps 4984.33, added p99 2.0599999999999996, errors 0.0, valid True , pass False
+fails at the start rate 5000; rerun with a lower --start
+08:56:06 [pipeline] sweep full jvm failed
+08:56:06 [pipeline] sweep jwt-rs256 native-pgo-g1 0-1
+== search: jwt-rs256 native-pgo-g1 2cpu from 5000 req/s
+08:56:07 jwt-rs256 direct direct r5000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 808.00us  99.000% 1.81ms Requests/sec: 4994.69
+08:58:40 jwt-rs256 native-pgo-g1 2cpu r5000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.91ms  99.000% 1.95ms Requests/sec: 4994.57
+  -> rate 5000: rps 4994.57, added p99 0.1399999999999999, errors 0.0, valid True , pass True
+09:01:15 jwt-rs256 direct direct r10000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 804.00us  99.000% 1.75ms Requests/sec: 9988.05
+09:03:48 jwt-rs256 native-pgo-g1 2cpu r10000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.00ms  99.000% 2.24ms Requests/sec: 9988.08
+  -> rate 10000: rps 9988.08, added p99 0.4900000000000002, errors 0.0, valid True , pass True
+09:06:23 jwt-rs256 direct direct r20000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 762.00us  99.000% 1.81ms Requests/sec: 19975.08
+09:08:56 jwt-rs256 native-pgo-g1 2cpu r20000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.40ms  99.000% 19.36ms Requests/sec: 19975.08
+  -> rate 20000: rps 19975.08, added p99 17.55, errors 0.0, valid True , pass False
+  -> retrying 20000 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r20000/run-1 (done)
+09:11:32 jwt-rs256 native-pgo-g1 2cpu r20000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.56ms  99.000% 33.69ms Requests/sec: 19939.00
+  -> rate 20000: rps 19939.0, added p99 31.88, errors 0.0, valid True , pass False
+09:14:07 jwt-rs256 direct direct r15000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 842.00us  99.000% 1.84ms Requests/sec: 14954.89
+09:16:40 jwt-rs256 native-pgo-g1 2cpu r15000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.20ms  99.000% 6.89ms Requests/sec: 14981.68
+  -> rate 15000: rps 14981.68, added p99 5.05, errors 0.0, valid True , pass False
+  -> retrying 15000 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r15000/run-1 (done)
+09:19:16 jwt-rs256 native-pgo-g1 2cpu r15000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.09ms  99.000% 4.59ms Requests/sec: 14981.60
+  -> rate 15000: rps 14981.6, added p99 2.75, errors 0.0, valid True , pass False
+09:21:52 jwt-rs256 direct direct r12500 run 1/1 (warmup 30s, steady 120s)
+16:06:58 [pipeline] sweep full native-pgo-g1 0-1
+== search: full native-pgo-g1 2cpu from 5000 req/s
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r5000/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r5000/run-1 (done)
+  -> rate 5000: rps 4994.57, added p99 0.1399999999999999, errors 0.0, valid True , pass True
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r10000/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r10000/run-1 (done)
+  -> rate 10000: rps 9988.08, added p99 0.5699999999999998, errors 0.0, valid True , pass True
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r20000/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r20000/run-1 (done)
+  -> rate 20000: rps 19975.0, added p99 19.24, errors 0.0, valid True , pass False
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r15000/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r15000/run-1 (done)
+  -> rate 15000: rps 14981.87, added p99 5.77, errors 0.0, valid True , pass False
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r12500/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r12500/run-1 (done)
+  -> rate 12500: rps 12484.68, added p99 0.9699999999999998, errors 0.0, valid True , pass True
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r13800/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r13800/run-1 (done)
+  -> rate 13800: rps 13783.08, added p99 3.0, errors 0.0, valid True , pass False
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r13200/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r13200/run-1 (done)
+  -> rate 13200: rps 13183.84, added p99 1.38, errors 0.0, valid True , pass True
+== search result: max ~ 13200 req/s (first failure at 13800)
+== confirm 13200 req/s with the full protocol
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r13200/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r13200/run-2 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r13200/run-3 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r13200/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r13200/run-2 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r13200/run-3 (done)
+  -> rate 13200: rps 13184.04, added p99 2.95, errors 0.0, valid True , pass False
+== confirm 12500 req/s with the full protocol
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r12500/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r12500/run-2 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r12500/run-3 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r12500/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r12500/run-2 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r12500/run-3 (done)
+  -> rate 12500: rps 12493.98, added p99 1.21, errors 0.0, valid True , pass True
+== latency at 70% of max: 8800 req/s
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r8800/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r8800/run-2 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r8800/run-3 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r8800/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r8800/run-2 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r8800/run-3 (done)
+  -> rate 8800: rps 8789.4, added p99 2.52, errors 3.792648218099791e-05, valid True , pass False
+{"scenario":"full","variant":"native-pgo-g1","gwCpus":"0-1","searchMax":13200,"firstFailure":13800,"confirmedMax":12500,"at70":8800}
+16:07:12 [pipeline] sweep full jvm 0-1
+== search: full jvm 2cpu from 5000 req/s
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r5000/run-1 (done)
+16:07:13 full jvm 2cpu r5000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.00ms  99.000% 4.34ms Requests/sec: 4984.06
+  -> rate 5000: rps 4984.06, added p99 2.5, errors 0.0, valid True , pass False
+  -> retrying 5000 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r5000/run-1 (done)
+16:09:50 full jvm 2cpu r5000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.89ms  99.000% 2.46ms Requests/sec: 4994.63
+  -> rate 5000: rps 4994.63, added p99 0.6199999999999999, errors 0.0, valid True , pass True
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r10000/run-1 (done)
+16:12:26 full jvm 2cpu r10000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.99ms  99.000% 2.89ms Requests/sec: 9988.13
+  -> rate 10000: rps 9988.13, added p99 1.1, errors 0.0, valid True , pass True
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r20000/run-1 (done)
+16:15:03 full jvm 2cpu r20000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.39ms  99.000% 8.38ms Requests/sec: 19904.27
+  -> rate 20000: rps 19904.27, added p99 6.6000000000000005, errors 0.0, valid True , pass False
+  -> retrying 20000 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r20000/run-1 (done)
+16:17:39 full jvm 2cpu r20000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.32ms  99.000% 9.45ms Requests/sec: 19939.66
+  -> rate 20000: rps 19939.66, added p99 7.669999999999999, errors 0.0, valid True , pass False
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r15000/run-1 (done)
+16:20:16 full jvm 2cpu r15000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.05ms  99.000% 4.33ms Requests/sec: 14981.66
+  -> rate 15000: rps 14981.66, added p99 2.46, errors 0.0, valid True , pass False
+  -> retrying 15000 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r15000/run-1 (done)
+16:22:52 full jvm 2cpu r15000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.10ms  99.000% 5.11ms Requests/sec: 14981.58
+  -> rate 15000: rps 14981.58, added p99 3.24, errors 0.0, valid True , pass False
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r12500/run-1 (done)
+16:25:29 full jvm 2cpu r12500 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.02ms  99.000% 4.30ms Requests/sec: 12484.72
+  -> rate 12500: rps 12484.72, added p99 2.4299999999999997, errors 0.0, valid True , pass False
+  -> retrying 12500 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r12500/run-1 (done)
+16:28:05 full jvm 2cpu r12500 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.23ms  99.000% 4.55ms Requests/sec: 12440.14
+  -> rate 12500: rps 12440.14, added p99 2.6799999999999997, errors 0.0, valid True , pass False
+16:30:41 full direct direct r11300 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 848.00us  99.000% 1.95ms Requests/sec: 11266.23
+16:33:14 full jvm 2cpu r11300 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.08ms  99.000% 4.78ms Requests/sec: 11265.90
+  -> rate 11300: rps 11265.9, added p99 2.83, errors 0.0, valid True , pass False
+  -> retrying 11300 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r11300/run-1 (done)
+16:35:50 full jvm 2cpu r11300 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.08ms  99.000% 5.08ms Requests/sec: 11265.73
+  -> rate 11300: rps 11265.73, added p99 3.13, errors 0.0, valid True , pass False
+16:38:26 full direct direct r10700 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 745.00us  99.000% 1.72ms Requests/sec: 10687.33
+16:40:59 full jvm 2cpu r10700 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.95ms  99.000% 3.29ms Requests/sec: 10687.25
+  -> rate 10700: rps 10687.25, added p99 1.57, errors 0.0, valid True , pass True
+== search result: max ~ 10700 req/s (first failure at 11300)
+== confirm 10700 req/s with the full protocol
+16:43:35 full direct direct r10700 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 758.00us  99.000% 1.72ms Requests/sec: 10694.84
+16:49:37 full direct direct r10700 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 760.00us  99.000% 1.73ms Requests/sec: 10694.92
+16:55:39 full direct direct r10700 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 0.85ms  99.000% 1.97ms Requests/sec: 10687.17
+17:01:42 full jvm 2cpu r10700 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 1.02ms  99.000% 3.63ms Requests/sec: 10694.83
+17:07:47 full jvm 2cpu r10700 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 1.01ms  99.000% 3.32ms Requests/sec: 10694.91
+17:13:53 full jvm 2cpu r10700 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 1.06ms  99.000% 4.89ms Requests/sec: 10687.44
+  -> rate 10700: rps 10694.83, added p99 1.9, errors 0.0, valid True , pass True
+== latency at 70% of max: 7500 req/s
+17:19:59 full direct direct r7500 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 766.00us  99.000% 1.80ms Requests/sec: 7496.50
+17:26:01 full direct direct r7500 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 0.94ms  99.000% 2.09ms Requests/sec: 7485.54
+17:32:03 full direct direct r7500 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 784.00us  99.000% 1.79ms Requests/sec: 7496.51
+17:38:06 full jvm 2cpu r7500 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 1.01ms  99.000% 4.38ms Requests/sec: 7490.90
+17:44:11 full jvm 2cpu r7500 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 0.90ms  99.000% 2.37ms Requests/sec: 7496.54
+17:50:16 full jvm 2cpu r7500 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 0.93ms  99.000% 2.68ms Requests/sec: 7496.54
+  -> rate 7500: rps 7496.54, added p99 0.8800000000000001, errors 0.0, valid True , pass True
+{"scenario":"full","variant":"jvm","gwCpus":"0-1","searchMax":10700,"firstFailure":11300,"confirmedMax":10700,"at70":7500}
+17:56:21 [pipeline] sweep jwt-rs256 native-pgo-g1 0-1
+== search: jwt-rs256 native-pgo-g1 2cpu from 5000 req/s
+17:56:22 jwt-rs256 direct direct r5000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.88ms  99.000% 2.01ms Requests/sec: 4985.70
+17:58:55 jwt-rs256 native-pgo-g1 2cpu r5000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.89ms  99.000% 1.93ms Requests/sec: 4994.59
+  -> rate 5000: rps 4994.59, added p99 -0.07999999999999985, errors 0.0, valid True , pass True
+18:01:30 jwt-rs256 direct direct r10000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 836.00us  99.000% 1.83ms Requests/sec: 9970.24
+18:04:03 jwt-rs256 native-pgo-g1 2cpu r10000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.99ms  99.000% 2.20ms Requests/sec: 9987.95
+  -> rate 10000: rps 9987.95, added p99 0.3700000000000001, errors 0.0, valid True , pass True
+18:06:38 jwt-rs256 direct direct r20000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.86ms  99.000% 1.97ms Requests/sec: 19940.21
+18:09:11 jwt-rs256 native-pgo-g1 2cpu r20000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.35ms  99.000% 12.50ms Requests/sec: 19975.38
+  -> rate 20000: rps 19975.38, added p99 10.53, errors 0.0, valid True , pass False
+  -> retrying 20000 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r20000/run-1 (done)
+18:11:47 jwt-rs256 native-pgo-g1 2cpu r20000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.32ms  99.000% 13.31ms Requests/sec: 19975.09
+  -> rate 20000: rps 19975.09, added p99 11.34, errors 0.0, valid True , pass False
+18:14:22 jwt-rs256 direct direct r15000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 787.00us  99.000% 1.65ms Requests/sec: 14981.55
+18:16:55 jwt-rs256 native-pgo-g1 2cpu r15000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.10ms  99.000% 6.22ms Requests/sec: 14981.89
+  -> rate 15000: rps 14981.89, added p99 4.57, errors 0.0, valid True , pass False
+  -> retrying 15000 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r15000/run-1 (done)
+18:19:31 jwt-rs256 native-pgo-g1 2cpu r15000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.35ms  99.000% 5.20ms Requests/sec: 14928.00
+  -> rate 15000: rps 14928.0, added p99 3.5500000000000003, errors 0.0, valid True , pass False
+18:22:06 jwt-rs256 direct direct r12500 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 816.00us  99.000% 1.86ms Requests/sec: 12484.79
+18:24:39 jwt-rs256 native-pgo-g1 2cpu r12500 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.06ms  99.000% 2.62ms Requests/sec: 12484.72
+  -> rate 12500: rps 12484.72, added p99 0.76, errors 0.0, valid True , pass True
+18:27:14 jwt-rs256 direct direct r13800 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.92ms  99.000% 1.95ms Requests/sec: 13758.23
+18:29:47 jwt-rs256 native-pgo-g1 2cpu r13800 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.08ms  99.000% 4.10ms Requests/sec: 13782.94
+  -> rate 13800: rps 13782.94, added p99 2.1499999999999995, errors 0.0, valid True , pass False
+  -> retrying 13800 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r13800/run-1 (done)
+18:32:23 jwt-rs256 native-pgo-g1 2cpu r13800 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.34ms  99.000% 4.56ms Requests/sec: 13733.65
+  -> rate 13800: rps 13733.65, added p99 2.6099999999999994, errors 0.0, valid True , pass False
+18:34:58 jwt-rs256 direct direct r13200 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.86ms  99.000% 1.83ms Requests/sec: 13183.86
+18:37:31 jwt-rs256 native-pgo-g1 2cpu r13200 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.23ms  99.000% 4.45ms Requests/sec: 13160.30
+  -> rate 13200: rps 13160.3, added p99 2.62, errors 0.0, valid True , pass False
+  -> retrying 13200 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r13200/run-1 (done)
+18:40:07 jwt-rs256 native-pgo-g1 2cpu r13200 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.12ms  99.000% 2.77ms Requests/sec: 13183.80
+  -> rate 13200: rps 13183.8, added p99 0.94, errors 0.0, valid True , pass True
+== search result: max ~ 13200 req/s (first failure at 13800)
+== confirm 13200 req/s with the full protocol
+18:42:43 jwt-rs256 direct direct r13200 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 836.00us  99.000% 1.87ms Requests/sec: 13193.53
+18:48:45 jwt-rs256 direct direct r13200 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 849.00us  99.000% 1.85ms Requests/sec: 13193.52
+18:54:47 jwt-rs256 direct direct r13200 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 0.90ms  99.000% 1.94ms Requests/sec: 13184.02
+19:00:50 jwt-rs256 native-pgo-g1 2cpu r13200 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 1.08ms  99.000% 2.82ms Requests/sec: 13193.53
+19:06:55 jwt-rs256 native-pgo-g1 2cpu r13200 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 1.14ms  99.000% 4.21ms Requests/sec: 13183.90
+19:12:59 jwt-rs256 native-pgo-g1 2cpu r13200 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 1.10ms  99.000% 2.69ms Requests/sec: 13193.61
+  -> rate 13200: rps 13193.53, added p99 0.9499999999999997, errors 0.0, valid True , pass True
+== latency at 70% of max: 9200 req/s
+19:19:05 jwt-rs256 direct direct r9200 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 833.00us  99.000% 1.83ms Requests/sec: 9195.71
+19:25:07 jwt-rs256 direct direct r9200 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 821.00us  99.000% 1.84ms Requests/sec: 9195.63
+19:31:09 jwt-rs256 direct direct r9200 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 0.86ms  99.000% 1.89ms Requests/sec: 9189.07
+19:37:12 jwt-rs256 native-pgo-g1 2cpu r9200 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 1.05ms  99.000% 3.16ms Requests/sec: 9189.19
+19:43:17 jwt-rs256 native-pgo-g1 2cpu r9200 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 0.98ms  99.000% 2.17ms Requests/sec: 9195.59
+19:49:21 jwt-rs256 native-pgo-g1 2cpu r9200 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 1.01ms  99.000% 2.19ms Requests/sec: 9195.69
+  -> rate 9200: rps 9195.59, added p99 0.34999999999999987, errors 0.0, valid True , pass True
+{"scenario":"jwt-rs256","variant":"native-pgo-g1","gwCpus":"0-1","searchMax":13200,"firstFailure":13800,"confirmedMax":13200,"at70":9200}
+19:55:26 [pipeline] sweep jwt-rs256 jvm 0-1
+== search: jwt-rs256 jvm 2cpu from 5000 req/s
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r5000/run-1 (done)
+19:55:27 jwt-rs256 jvm 2cpu r5000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.88ms  99.000% 2.02ms Requests/sec: 4994.63
+  -> rate 5000: rps 4994.63, added p99 0.010000000000000231, errors 0.0, valid True , pass True
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r10000/run-1 (done)
+19:58:03 jwt-rs256 jvm 2cpu r10000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.94ms  99.000% 2.82ms Requests/sec: 9988.21
+  -> rate 10000: rps 9988.21, added p99 0.9899999999999998, errors 0.0, valid True , pass True
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r20000/run-1 (done)
+20:00:40 jwt-rs256 jvm 2cpu r20000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.18ms  99.000% 6.34ms Requests/sec: 19939.67
+  -> rate 20000: rps 19939.67, added p99 4.37, errors 0.0, valid True , pass False
+  -> retrying 20000 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r20000/run-1 (done)
+20:03:17 jwt-rs256 jvm 2cpu r20000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.15ms  99.000% 8.55ms Requests/sec: 19975.33
+  -> rate 20000: rps 19975.33, added p99 6.580000000000001, errors 0.0, valid True , pass False
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r15000/run-1 (done)
+20:05:53 jwt-rs256 jvm 2cpu r15000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.04ms  99.000% 4.28ms Requests/sec: 14981.56
+  -> rate 15000: rps 14981.56, added p99 2.6300000000000003, errors 0.0, valid True , pass False
+  -> retrying 15000 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r15000/run-1 (done)
+20:08:30 jwt-rs256 jvm 2cpu r15000 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.06ms  99.000% 4.69ms Requests/sec: 14981.85
+  -> rate 15000: rps 14981.85, added p99 3.0400000000000005, errors 0.0, valid True , pass False
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r12500/run-1 (done)
+20:11:07 jwt-rs256 jvm 2cpu r12500 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 0.99ms  99.000% 3.70ms Requests/sec: 12484.85
+  -> rate 12500: rps 12484.85, added p99 1.84, errors 0.0, valid True , pass True
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r13800/run-1 (done)
+20:13:43 jwt-rs256 jvm 2cpu r13800 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.09ms  99.000% 4.84ms Requests/sec: 13758.58
+  -> rate 13800: rps 13758.58, added p99 2.8899999999999997, errors 0.0, valid True , pass False
+  -> retrying 13800 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r13800/run-1 (done)
+20:16:20 jwt-rs256 jvm 2cpu r13800 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.00ms  99.000% 3.93ms Requests/sec: 13783.18
+  -> rate 13800: rps 13783.18, added p99 1.9800000000000002, errors 0.0, valid True , pass True
+20:18:56 jwt-rs256 direct direct r14400 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 825.00us  99.000% 1.74ms Requests/sec: 14382.40
+20:21:29 jwt-rs256 jvm 2cpu r14400 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.04ms  99.000% 4.14ms Requests/sec: 14382.30
+  -> rate 14400: rps 14382.3, added p99 2.3999999999999995, errors 0.0, valid True , pass False
+  -> retrying 14400 req/s once
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/jwt-rs256/direct/direct/r14400/run-1 (done)
+20:24:05 jwt-rs256 jvm 2cpu r14400 run 1/1 (warmup 30s, steady 120s)
+ 50.000% 1.05ms  99.000% 4.64ms Requests/sec: 14382.46
+  -> rate 14400: rps 14382.46, added p99 2.8999999999999995, errors 0.0, valid True , pass False
+== search result: max ~ 13800 req/s (first failure at 14400)
+== confirm 13800 req/s with the full protocol
+20:26:41 jwt-rs256 direct direct r13800 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 849.00us  99.000% 1.87ms Requests/sec: 13793.34
+20:32:43 jwt-rs256 direct direct r13800 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 0.86ms  99.000% 1.80ms Requests/sec: 13793.25
+20:38:45 jwt-rs256 direct direct r13800 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 0.88ms  99.000% 1.96ms Requests/sec: 13783.43
+20:44:48 jwt-rs256 jvm 2cpu r13800 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 1.06ms  99.000% 4.53ms Requests/sec: 13783.32
+20:50:53 jwt-rs256 jvm 2cpu r13800 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 1.11ms  99.000% 4.84ms Requests/sec: 13783.19
+20:56:58 jwt-rs256 jvm 2cpu r13800 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 0.99ms  99.000% 4.03ms Requests/sec: 13793.32
+  -> rate 13800: rps 13783.32, added p99 2.66, errors 0.0, valid True , pass False
+== confirm 13100 req/s with the full protocol
+21:03:04 jwt-rs256 direct direct r13100 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 0.88ms  99.000% 1.96ms Requests/sec: 13084.47
+21:09:06 jwt-rs256 direct direct r13100 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 0.90ms  99.000% 1.96ms Requests/sec: 13084.50
+21:15:09 jwt-rs256 direct direct r13100 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 835.00us  99.000% 1.86ms Requests/sec: 13093.60
+21:21:12 jwt-rs256 jvm 2cpu r13100 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 1.05ms  99.000% 4.53ms Requests/sec: 13084.26
+21:27:18 jwt-rs256 jvm 2cpu r13100 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 1.02ms  99.000% 3.62ms Requests/sec: 13093.65
+21:33:23 jwt-rs256 jvm 2cpu r13100 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 1.01ms  99.000% 4.02ms Requests/sec: 13093.63
+  -> rate 13100: rps 13093.63, added p99 2.0599999999999996, errors 0.0, valid True , pass False
+== confirm 12400 req/s with the full protocol
+21:39:29 jwt-rs256 direct direct r12400 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 813.00us  99.000% 1.85ms Requests/sec: 12393.97
+21:45:31 jwt-rs256 direct direct r12400 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 813.00us  99.000% 1.86ms Requests/sec: 12393.99
+21:51:33 jwt-rs256 direct direct r12400 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 778.00us  99.000% 1.87ms Requests/sec: 12394.15
+21:57:36 jwt-rs256 jvm 2cpu r12400 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 1.02ms  99.000% 4.33ms Requests/sec: 12385.29
+22:03:42 jwt-rs256 jvm 2cpu r12400 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 1.06ms  99.000% 4.55ms Requests/sec: 12385.19
+22:09:47 jwt-rs256 jvm 2cpu r12400 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 0.99ms  99.000% 3.80ms Requests/sec: 12393.78
+  -> rate 12400: rps 12385.29, added p99 2.4699999999999998, errors 0.0, valid True , pass False
+== confirm 11800 req/s with the full protocol
+22:15:53 jwt-rs256 direct direct r11800 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 829.00us  99.000% 1.90ms Requests/sec: 11785.71
+22:21:55 jwt-rs256 direct direct r11800 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 841.00us  99.000% 1.97ms Requests/sec: 11785.65
+22:27:57 jwt-rs256 direct direct r11800 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 805.00us  99.000% 1.85ms Requests/sec: 11794.31
+22:34:00 jwt-rs256 jvm 2cpu r11800 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 1.02ms  99.000% 3.47ms Requests/sec: 11794.33
+22:40:05 jwt-rs256 jvm 2cpu r11800 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 0.97ms  99.000% 3.11ms Requests/sec: 11794.26
+22:46:10 jwt-rs256 jvm 2cpu r11800 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 0.96ms  99.000% 3.44ms Requests/sec: 11794.28
+  -> rate 11800: rps 11794.28, added p99 1.54, errors 0.0, valid True , pass True
+== latency at 70% of max: 8300 req/s
+22:52:16 jwt-rs256 direct direct r8300 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 784.00us  99.000% 1.84ms Requests/sec: 8296.12
+22:58:18 jwt-rs256 direct direct r8300 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 0.85ms  99.000% 1.96ms Requests/sec: 8290.20
+23:04:21 jwt-rs256 direct direct r8300 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 802.00us  99.000% 1.83ms Requests/sec: 8296.13
+23:10:23 jwt-rs256 jvm 2cpu r8300 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 0.94ms  99.000% 2.83ms Requests/sec: 8296.12
+23:16:28 jwt-rs256 jvm 2cpu r8300 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 0.93ms  99.000% 2.36ms Requests/sec: 8296.12
+23:22:33 jwt-rs256 jvm 2cpu r8300 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 0.94ms  99.000% 2.95ms Requests/sec: 8296.15
+  -> rate 8300: rps 8296.12, added p99 0.99, errors 0.0, valid True , pass True
+{"scenario":"jwt-rs256","variant":"jvm","gwCpus":"0-1","searchMax":13800,"firstFailure":14400,"confirmedMax":11800,"at70":8300}
+23:28:39 [pipeline] batch pipeline finished
+23:29:01 [pipeline] sweep full native-pgo-g1 0-1
+== search: full native-pgo-g1 2cpu from 5000 req/s
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r5000/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r5000/run-1 (done)
+  -> rate 5000: rps 4994.57, added p99 0.1399999999999999, errors 0.0, valid True , pass True
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r10000/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r10000/run-1 (done)
+  -> rate 10000: rps 9988.08, added p99 0.5699999999999998, errors 0.0, valid True , pass True
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r20000/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r20000/run-1 (done)
+  -> rate 20000: rps 19975.0, added p99 19.24, errors 0.0, valid True , pass False
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r15000/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r15000/run-1 (done)
+  -> rate 15000: rps 14981.87, added p99 5.77, errors 0.0, valid True , pass False
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r12500/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r12500/run-1 (done)
+  -> rate 12500: rps 12484.68, added p99 0.9699999999999998, errors 0.0, valid True , pass True
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r13800/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r13800/run-1 (done)
+  -> rate 13800: rps 13783.08, added p99 3.0, errors 0.0, valid True , pass False
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/direct/direct/r13200/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10-search/full/native-pgo-g1/2cpu/r13200/run-1 (done)
+  -> rate 13200: rps 13183.84, added p99 1.38, errors 0.0, valid True , pass True
+== search result: max ~ 13200 req/s (first failure at 13800)
+== confirm 13200 req/s with the full protocol
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r13200/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r13200/run-2 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r13200/run-3 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r13200/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r13200/run-2 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r13200/run-3 (done)
+  -> rate 13200: rps 13184.04, added p99 2.95, errors 0.0, valid True , pass False
+== confirm 12500 req/s with the full protocol
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r12500/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r12500/run-2 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r12500/run-3 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r12500/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r12500/run-2 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/native-pgo-g1/2cpu/r12500/run-3 (done)
+  -> rate 12500: rps 12493.98, added p99 1.21, errors 0.0, valid True , pass True
+== latency at 70% of max: 8800 req/s
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r8800/run-1 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r8800/run-2 (done)
+skip /home/mobarak/Development/api-gateway/performance/results/m10/full/direct/direct/r8800/run-3 (done)
+23:29:14 full native-pgo-g1 2cpu r8800 run 1/3 (warmup 60s, steady 300s)
+ 50.000% 1.01ms  99.000% 2.24ms Requests/sec: 8795.84
+23:35:19 full native-pgo-g1 2cpu r8800 run 2/3 (warmup 60s, steady 300s)
+ 50.000% 0.97ms  99.000% 2.15ms Requests/sec: 8795.83
+23:41:23 full native-pgo-g1 2cpu r8800 run 3/3 (warmup 60s, steady 300s)
+ 50.000% 0.98ms  99.000% 2.22ms Requests/sec: 8795.87
+  -> rate 8800: rps 8795.84, added p99 0.1900000000000004, errors 0.0, valid True , pass True
+{"scenario":"full","variant":"native-pgo-g1","gwCpus":"0-1","searchMax":13200,"firstFailure":13800,"confirmedMax":12500,"at70":8800}
+23:47:28 [pipeline] skip sweep full jvm 0-1 (done)
+23:47:28 [pipeline] skip sweep jwt-rs256 native-pgo-g1 0-1 (done)
+23:47:28 [pipeline] skip sweep jwt-rs256 jvm 0-1 (done)
+23:47:28 [pipeline] batch pipeline finished

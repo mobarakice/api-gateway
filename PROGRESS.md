@@ -14,12 +14,12 @@ Resume rule: read `CLAUDE.md` and this file, then continue from the last green m
 | M7 | Admin console | done (2026-11-21) |
 | M8 | Observability | done (2026-11-22) |
 | M9 | Docker, Kubernetes, hardening | done (2026-11-22) |
-| M10 | Benchmarks, profiling, JVM vs native report | not started |
+| M10 | Benchmarks, profiling, JVM vs native report | in progress (variants and pipeline measured; features batch running) |
 
 ## M0 results
 
 - `docs/environment.md` (now `docs/history/environment-2026-11.md`), `docs/architecture/{overview,etcd-keys,risks}.md`, ADRs 0001–0009 written.
-- ADRs 0007, 0008, 0009 are Proposed; they are decided in M1 (0007, 0009) and M10 (0008).
+- ADRs 0007, 0008, 0009 were Proposed; 0007 and 0009 were decided in M1, 0008 was accepted in M10 (2026-12-15).
 - Exit check: files present and committed. No code in M0.
 
 ## M1 results (2026-11-18, dev host: macOS arm64, Oracle GraalVM 25+37.1)
@@ -863,10 +863,114 @@ Checks (2026-12-09; this host has no GraalVM toolchain, so Gradle ran in
   the docs test now goes through the side menu), local-auth suite 3/3; the stack was put back on
   `compose.local-auth.yml`. Light and dark screenshots checked.
 
+## M10 in progress (2026-12-10; dev host: Linux x86_64 laptop, i7-12650H 16 threads, 14 GB, Docker Desktop 29.10.1 VM)
+
+Plan: harness → variants (Serial, G1, `-march=native`, PGO, JVM) → overnight campaign → profiling and fixes →
+`docs/performance/results.md`, ADR 0008 decision. Method: `docs/performance/method.md`.
+
+Built (not committed yet):
+- `performance/`: `prepare.sh` (images, fixtures, jvm-prod dists, native variant binaries, all in Docker),
+  `run.sh` (one point: fresh stack, warm-up, steady, cgroup/RSS/GC/metrics capture), `sweep.sh` (max sustainable
+  RPS search + full-protocol confirm + 70% table), `campaign.sh` (batches), `analyze.py` (gateway-added latency vs
+  same-rate direct baseline, validity rules), `compose.bench.yml` (cpuset layout), `compose.etcd.yml` + `tools/cp_bench.py`
+  (churn, propagation), wrk2 image (pinned 44a94c1, patched for LuaJIT 2.1) and Lua scripts, k6 script (TLS, h2).
+- `benchmarks/.../load/`: `BenchUpstream` (Vert.x upstream) and `BenchFixtures` (scenario configs, JWT keys and
+  token pools via `TestJwt`, API keys via `ApiKeyHash`); `:benchmarks:installDist`, `:benchmarks:benchFixtures`.
+- `performance/gradlew-docker.sh`: this host has no Oracle GraalVM (only Oracle JDK 25 and GraalVM CE 25.0.2), so
+  the toolchain lookup fails on the host; Gradle runs in the `native-image:25.0.4-ol10` image instead.
+
+Found by the harness smoke runs:
+- **Fixed: L1 response cache under-counted retained memory.** `CachedResponse.Builder.build` stored the store path's
+  preallocated buffer (up to 16 KiB capacity) while `weight()` counted only the body length: ~16 KiB held per
+  128-byte entry. Unique query strings on a cached route (`query` defaults to `all`) could exhaust a 320 MB heap
+  after ~20K misses, long before the 64 MB L1 budget evicted anything. Smoke: post-GC live heap +20 MB every 2.5 s
+  at 500 req/s, Serial pauses up to 177 ms. Now an exact-size copy is stored; regression test
+  `CacheUnitTest.storedEntriesRetainOnlyTheirBodyBytes`. Verified (2026-12-10/13, in the Oracle GraalVM 25.0.4
+  image): `./gradlew build` green; `:gateway-plugins:nativeTest` 37/37; `TrafficIT` 4/4 (incl. L2 cache) and
+  `SecurityIT` 1/1 (`integrationTest`, JVM). Not rerun: the full integration and native-integration suites.
+- Native Serial at 2 K req/s: a collection every ~2 s (~48 MB young), half of them Full GCs of 3–8 ms, so
+  ~12 KB allocated per plain-proxy request. Profiling target for Phase D.
+- Probe only (short runs, not results): native-serial on 2 CPUs saturates near 33 K req/s on plain proxy.
+
+Scenario smoke (500 req/s, 12 s, native-serial): plain, routes10k, jwt-rs256/es256/eddsa, jwt-authz, apikey,
+ratelimit-local/global, cache-hit, breaker-open (all 503 `circuit_open`), upstream-failure, full, full-accesslog
+behave as expected. To re-smoke: routes10k (Lua sent two Host headers, fixed), jwt-hs256 and cache-miss (script
+edited mid-run), cache-l2 and cache-miss (after the fix), plain-k6, tls-h1, tls-h2, etcd-steady, churn (new).
+
+Variant binaries built (2026-12-13, in Docker): native-serial 53.8 MB, native-g1 70.7 MB, native-march 54.1 MB,
+  native-pgo 40.0 MB (profiles from plain 10K + full 5K req/s; build log `PGO: user-provided`). Peak builder RSS
+  3.8–6.2 GB (the instrumented build is the largest). All nine pending smoke scenarios re-run green at 500 req/s;
+  propagation smoke (3 gateways, 100 publishes): p99 107 ms incl. the 100 ms debounce. Next: overnight batches
+  `startup`, `variants`, `pipeline`, `features`, `scaling`, `etcd` (`performance/campaign.sh`).
+
+First variants batch (2026-12-13 09:59): stopped after 1 h, its data discarded. wrk2 aborted on a wall-clock
+  step (patched to a monotonic clock) and `sweep.sh` had a Python 3.14 syntax error in its progress line; failed
+  search points now get one retry (docs/performance/method.md "Harness fixes"). Startup batch kept
+  (`results/m10/startup.csv`). Variants batch restarted 11:35 with a second pass chained for native-serial.
+
+Variants batch finished 2026-12-14 02:10 (plain proxy, 2 vCPU, confirmed with the full protocol; medians of 3):
+  native-serial, native-g1, native-march 11,900 req/s; native-pgo 17,200 req/s. jvm: search ~19,400 but not
+  confirmed after 4 steps down (16,600: added p99 2.08 ms). Serial young-generation trial: `-Xmn64m` and
+  `-Xms128m` do not change the native Serial adaptive policy (still ~20 GCs/s at 8,300 req/s, eden ~4 MB), so
+  ADR 0008 option 1 is not tunable at run time on GraalVM 25. Follow-up batch started 02:16
+  (`performance/campaign-night2.log`): native-pgo-g1 sweep (new variant: PGO profiles + G1), jvm confirm with up to
+  8 steps (`CONFIRM_STEPS=8`), startup rows for native-pgo-g1. Resume if interrupted:
+  `cd performance && CONFIRM_STEPS=8 ./campaign.sh variants && ./campaign.sh startup`.
+  Draft: docs/performance/results.md (structure only; tables filled after this batch).
+
+Follow-up batch finished 2026-12-14 05:18: native-pgo-g1 confirmed at **21,300 req/s** (70% at 14,900: added
+  p99 0.81 ms, p99.9 4.67 ms; idle RSS 38 MiB, ready 20 ms); jvm confirmed at 15,800 (70% at 11,100: p99 0.56 ms).
+  results.md startup and plain-proxy tables filled; ADR 0008 has the measurements and a proposed decision
+  (G1 + PGO on Linux, Serial fallback, no `-march=native`), to be accepted after the full-pipeline batch.
+  `campaign.sh` default `BEST_NATIVE` is now native-pgo-g1.
+  Pipeline batch started 05:19 (`performance/campaign-pipeline.log`): full and jwt-rs256 sweeps for native-pgo-g1
+  and jvm. Resume if interrupted: `cd performance && CONFIRM_STEPS=8 ./campaign.sh pipeline`.
+  Then: `features`, `scaling`, `etcd`, profiling (Phase D), ADR 0008 accepted, risks R1/R4/R7/R13.
+  2026-12-14 07:39: the lid was closed and the host suspended for an hour mid-run; Chrome was reopened at 08:43.
+  Stopped the batch at 09:30 and deleted every run from 07:37 on (full native-pgo-g1 70% table at 8,800, jvm full
+  search, jwt-rs256 search points). Kept: full native-pgo-g1 search (max ~13,200) and confirm (**12,500 req/s**,
+  added p99 1.21 ms). Guards added (systemd-inhibit, stretched-steady-phase check, browser warning). The batch
+  restarts on its own once Chrome is closed (same resume command).
+  The host rebooted at 10:58 (the restart watcher died with it). Batch restarted 16:06 under `systemd-inhibit`; a
+  second pass is chained to redo the full native-pgo-g1 70% table (the first cleanup missed it).
+
+Pipeline batch finished 2026-12-14 23:47 (2 vCPU, full protocol, zero errors):
+  full: native-pgo-g1 **12,500 req/s** (70% at 8,800: added p50/p99/p99.9 0.06/0.19/2.89 ms, latency targets met),
+  jvm 10,700 (70% at 7,500: 0.15/0.88/5.11 ms, p99.9 missed). jwt-rs256: native-pgo-g1 13,200, jvm 11,800.
+  results.md pipeline section filled.
+Night 3 started 2026-12-15 08:37 (`performance/campaign-night3.log`, under systemd-inhibit): full sweep for
+  native-pgo (Serial + PGO; settles G1 vs Serial on the pipeline before ADR 0008 is accepted), then `features`.
+  Resume: `cd performance && ./sweep.sh --campaign m10 --gw-cpus 0-1 --confirm-steps 8 full native-pgo && ./campaign.sh features`.
+  It failed within 2 minutes: Docker Desktop hung at 08:37 (`docker ps` does not answer), every run failed at
+  `compose up`; nothing was measured and the failed run directories were removed. `run.sh` now waits for Docker to
+  answer before each run instead of failing. A restart (pid 296598, under systemd-inhibit) starts the same batch as
+  soon as Docker answers again.
+  Restarted 09:10 after Docker Desktop was restarted and Chrome closed. At the user's request only the full
+  native-pgo sweep runs now (search max ~6,900; confirming 6,600); the features batch was unhooked and resumes
+  tonight with: `cd performance && ./campaign.sh features` (runs under systemd-inhibit; ~14 h).
+  Finished 11:33: full native-pgo (Serial + PGO) confirmed at **6,600 req/s** (70% at 4,600: added p99 0.30 ms,
+  p99.9 4.12 ms; ~24 GCs/s). **ADR 0008 Accepted**: G1 + PGO for Linux images, Serial fallback, no `-march=native`.
+  Follow-up: wire PGO profiles into `gateway.native.Dockerfile` / release build.
+  Remaining M10: features batch (`./campaign.sh features`, ~14 h), `scaling`, `etcd`, profiling, risks, commit.
+
+Environment incidents:
+- 2026-12-10 16:12: the host OOM killer killed Docker Desktop during a native-image build (VM peak 7.5 GB + 2.1 GB
+  swap; IDE and browser open). Native builds and runs now happen with the IDE closed (~9 GB available).
+- 2026-12-10 17:2x: Docker Desktop stopped starting containers (new ones stay `Created`; same as the M9 docs
+  note); fixed by restarting Docker Desktop. `run.sh` now puts timeouts on every Docker call and skips a stalled
+  run (logged to `performance/results/failed-runs.log`, retried on the next invocation).
+- CPU: intel_pstate active with power-profiles-daemon `performance` (EPP performance) counts as prepared; the
+  governor still reads `powersave` (`env.sh` records both).
+
+Next: rebuild native-serial (`performance/prepare.sh binary native-serial`) → `./gradlew build` (in Docker) +
+`nativeTest` + integration/security suites for the cache fix → re-smoke the list above → build native-g1, native-march,
+PGO → `performance/campaign.sh startup|variants|pipeline|features|scaling|etcd` over 4–5 nights.
+
 ## Known blockers
 
 - BLOCKED: reference benchmark host. The spec's reference host (2 vCPU / 4 GB, Linux) and a separate
-  load-generator host are not available; the only host is a macOS arm64 laptop (8 CPU, 16 GB).
+  load-generator host are not available. M10 runs on one Linux x86_64 laptop (i7-12650H, 14 GB) inside the
+  Docker Desktop VM, with `cpuset` isolation and the 2 vCPU host emulated; results are labelled dev host.
   Requester must provide two Linux hosts (gateway + load generator) and a third for the upstream.
 - BLOCKED: Kubernetes cluster for multi-replica benchmarks. Requester must provide a CNCF-conformant cluster >= 1.30.
   The rollout drain test and the etcd restore rehearsal ran on kind (functional, M9).

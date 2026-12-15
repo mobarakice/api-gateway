@@ -1,0 +1,5 @@
+{"scenario":"jwt-rs256","config":"jwt-rs256","variant":"native-pgo-g1","rate":5000,"gwCpus":"0-1",
+ "gwLoops":2,"conns":256,"threads":4,"warmupSeconds":30,"steadySeconds":120,
+ "script":"tokens.lua","path":"/hello","expect":"2xx","loadgen":"wrk2","tls":0,"k6H2":"0","readyMs":18,"readyWaitMs":0,
+ "steadyStartMs":1797249568243,"steadyEndMs":1797249688460,"artifactSha256":"69f20338e15c88317ceafb38da273b9d2014cae3c795f54e021bccc023a9a88a","wrk2Image":"apigw-bench/wrk2:44a94c1-mono",
+ "gitCommit":"2ec8304","gitDirty":true}

@@ -182,7 +182,7 @@ public final class ResponseCache {
         }
     }
 
-    /** For tests and the L2 codec. */
+    /** Exact-size copy (the new buffer's capacity is the source's length). */
     static Buffer copy(Buffer b) {
         return b.copy();
     }

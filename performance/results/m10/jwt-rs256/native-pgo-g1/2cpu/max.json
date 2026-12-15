@@ -1,0 +1,1 @@
+{"scenario":"jwt-rs256","variant":"native-pgo-g1","gwCpus":"0-1","searchMax":13200,"firstFailure":13800,"confirmedMax":13200,"at70":9200}

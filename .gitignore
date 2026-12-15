@@ -26,6 +26,8 @@ admin-console/playwright-report/
 # Benchmark raw data over 10 MB is kept out of git (see performance/README.md)
 performance/results/**/*.raw
 performance/results/**/*.hdr.gz
+performance/.local/
+performance/results/smoke*/
 # OS
 .DS_Store
 

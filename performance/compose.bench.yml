@@ -1,0 +1,112 @@
+# Benchmark stack for performance/ (M10). Driven by performance/run.sh; not a deployment.
+# Every container is pinned with cpuset inside the Docker Desktop VM so gateway, upstream and load generator
+# never share CPUs. The subnet matches the fixtures' settings.upstreamAllowCidrs (10.89.0.0/16).
+#
+# Selected by environment (run.sh sets them):
+#   CONFIG         fixture config name (performance/.local/fixtures/configs/<CONFIG>.json)
+#   VARIANT        native-serial | native-g1 | native-march | native-pgo | native-jfr  (profile "native")
+#                  jvm | jvm-temurin                                                  (profile "jvm")
+#   GW_CPUS        gateway cpuset (default 0-1 = 2 vCPU reference emulation; tiers 0-3, 0-5); GW_LOOPS = CPU count
+#   RESULT_DIR     host directory for GC logs and other gateway-side output
+# CPU layout (16 vCPUs): gateway 0-5 at most, Redis/etcd 6, probe 7, upstream 8-11, load generator 12-15.
+name: apigw-bench
+
+x-gateway: &gateway
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  user: "10001:10001"
+  cpuset: ${GW_CPUS:-0-1}
+  mem_limit: ${GW_MEM:-4g}
+  ulimits:
+    nofile: { soft: 1048576, hard: 1048576 }
+  networks:
+    bench: { ipv4_address: 10.89.0.10 }
+  environment: &gateway-env
+    GW_CONFIG_FILE: /bench/configs/${CONFIG:-plain}.json
+    GW_EVENT_LOOPS: ${GW_LOOPS:-2}
+    GW_ACCESS_LOG: ${GW_ACCESS_LOG:-errors}
+    GW_LOG_LEVEL: INFO
+    GW_SHUTDOWN_GRACE_SECONDS: "1"
+    GW_REDIS_URL: ${GW_REDIS_URL:-}
+    GW_TLS_CERT: ${GW_TLS_CERT:-}
+    GW_TLS_KEY: ${GW_TLS_KEY:-}
+  volumes:
+    - ./.local/fixtures:/bench:ro
+    - ${RESULT_DIR:-./.local/scratch}:/results
+  tmpfs: [/tmp]
+
+services:
+  upstream:
+    image: apigw-bench/upstream:local
+    cpuset: ${UPSTREAM_CPUS:-8-11}
+    mem_limit: 2g
+    environment:
+      INSTANCES: ${UPSTREAM_LOOPS:-4}
+    ulimits:
+      nofile: { soft: 1048576, hard: 1048576 }
+    networks:
+      bench: { ipv4_address: 10.89.0.20 }
+
+  gateway-native:
+    <<: *gateway
+    profiles: [native]
+    # Same base image as deployment/docker/gateway.native.Dockerfile; the variant binary is mounted read-only.
+    image: gcr.io/distroless/base-debian13:nonroot@sha256:a08d9054afbaf1af9b90fd02cdc7b32236319b5376d374505a41548d42b0c5db
+    # GW_GC_OPT: one extra runtime GC option (run.sh sets -Xmn<N>m for native-*-xmn<N> variants); the default
+    # repeats -XX:+PrintGC so the argument is never empty.
+    entrypoint: ["/gateway", "-Xmx${GW_XMX:-320m}", "-XX:+PrintGC", "${GW_GC_OPT:--XX:+PrintGC}"]
+    # A --pgo-instrument binary writes default.iprof to its working directory on exit (the rootfs is read-only).
+    working_dir: /results
+    volumes:
+      - ./.local/fixtures:/bench:ro
+      - ${RESULT_DIR:-./.local/scratch}:/results
+      - ./.local/bin/gateway-${VARIANT:-native-serial}:/gateway:ro
+
+  gateway-jvm:
+    <<: *gateway
+    profiles: [jvm]
+    # jvm: same Oracle GraalVM 25.0.4 JDK that builds the native binaries (like-for-like);
+    # jvm-temurin: the shipped gateway.jvm.Dockerfile base, for reference.
+    image: ${JVM_IMAGE:-container-registry.oracle.com/graalvm/native-image:25.0.4-ol10}
+    entrypoint: ["/opt/gateway/bin/gateway"]
+    environment:
+      <<: *gateway-env
+      JAVA_OPTS: >-
+        -Xmx${GW_XMX:-320m} -XX:ActiveProcessorCount=${GW_LOOPS:-2}
+        -Xlog:gc*:file=/results/gc.log:uptime,level,tags ${JVM_EXTRA_OPTS:-}
+    volumes:
+      - ./.local/fixtures:/bench:ro
+      - ${RESULT_DIR:-./.local/scratch}:/results
+      - ../gateway-app/build/install/gateway:/opt/gateway:ro
+
+  # Measurement sidecar: curl for /readyz and /metrics, and read-only access to the VM's cgroup tree to sample
+  # CPU and memory of the gateway, upstream and load generator (performance/sampler.sh). Never on a gateway CPU.
+  probe:
+    image: curlimages/curl:8.17.0
+    user: "0:0"
+    privileged: true
+    cgroup: host
+    pid: host   # /proc/<gateway pid>/status: VmRSS (idle) and VmHWM (peak RSS)
+    cpuset: ${PROBE_CPUS:-7}
+    entrypoint: ["sleep", "infinity"]
+    volumes:
+      - /sys/fs/cgroup:/cg:ro
+      - ./sampler.sh:/sampler.sh:ro
+    networks:
+      bench: { ipv4_address: 10.89.0.40 }
+
+  redis:
+    image: redis:8.10.3
+    profiles: [redis]
+    cpuset: ${REDIS_CPUS:-6}
+    mem_limit: 1g
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--protected-mode", "no"]
+    networks:
+      bench: { ipv4_address: 10.89.0.30 }
+
+networks:
+  bench:
+    ipam:
+      config:
+        - subnet: 10.89.0.0/16

@@ -62,6 +62,7 @@ without updating every reference.
 | Document | Purpose |
 |---|---|
 | [operations/observability.md](operations/observability.md) | Metrics catalogue, logs, tracing, and a runbook for every shipped alert |
+| [performance/method.md](performance/method.md) | Load-test method (M10): harness, variants, protocol, scenarios, limits; `performance/` |
 | [operations/etcd-backup-restore.md](operations/etcd-backup-restore.md) | etcd backup, full restore, member replacement, defragmentation, rehearsal |
 
 ### 9. Background (not maintained)

@@ -1,0 +1,5 @@
+{"scenario":"plain","config":"plain","variant":"direct","rate":11100,"gwCpus":"0-1",
+ "gwLoops":2,"conns":256,"threads":4,"warmupSeconds":60,"steadySeconds":300,
+ "script":"","path":"/hello","expect":"2xx","loadgen":"wrk2","tls":0,"k6H2":"0","readyMs":null,"readyWaitMs":200,
+ "steadyStartMs":1797201641850,"steadyEndMs":1797201941307,"artifactSha256":"","wrk2Image":"apigw-bench/wrk2:44a94c1-mono",
+ "gitCommit":"2ec8304","gitDirty":true}
