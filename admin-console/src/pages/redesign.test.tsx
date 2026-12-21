@@ -182,26 +182,60 @@ describe('docs', () => {
       expect(document.querySelector(`.docs-body a[href="/docs/${id}"]`), id).not.toBeNull();
     }
     await user.click(document.querySelector('.docs-body a[href="/docs/upstreams"]') as HTMLElement);
-    expect(await screen.findByRole('heading', { name: 'Upstreams', level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'What it is', level: 3 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Upstreams', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What it is', level: 2 })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Settings of Upstreams' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Set it up in the console', level: 3 })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Examples', level: 3 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Set it up in the console', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Examples', level: 2 })).toBeInTheDocument();
     // Only that page's content shows, and the pager leads to its neighbours.
-    expect(screen.queryByRole('heading', { name: 'CORS', level: 2 })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'CORS', level: 1 })).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Previous and next topic' })).toBeInTheDocument();
   });
 
   it('opens a topic from its address, sends old #anchors to it, and says when a page is missing', () => {
     renderAt('/docs/cors', '/docs/:topic?', <DocsPage />);
-    expect(screen.getByRole('heading', { name: /^cors:/, level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^cors:/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('heading', { name: 'CORS', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'CORS' })).toHaveAttribute('aria-current', 'page');
     cleanup();
     renderAt('/docs/nope', '/docs/:topic?', <DocsPage />);
     expect(screen.getByRole('status')).toHaveTextContent('There is no docs page called “nope”');
     cleanup();
     renderAt('/docs#routes', '/docs/:topic?', <DocsPage />);
-    expect(screen.getByRole('heading', { name: 'Routes', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Routes', level: 1 })).toBeInTheDocument();
+  });
+
+  it('folds the topic groups the reader is not in', async () => {
+    const user = userEvent.setup();
+    renderAt('/docs/routes', '/docs/:topic?', <DocsPage />);
+    const nav = screen.getByRole('navigation', { name: 'Topics' });
+    expect(within(nav).getByRole('link', { name: 'Routes' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).queryByRole('link', { name: 'CORS' })).not.toBeInTheDocument();
+    const plugins = within(nav).getByRole('button', { name: 'Plugins' });
+    expect(plugins).toHaveAttribute('aria-expanded', 'false');
+    await user.click(plugins);
+    expect(plugins).toHaveAttribute('aria-expanded', 'true');
+    expect(within(nav).getByRole('link', { name: 'CORS' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Routes' })).toHaveAttribute('href', '/objects/routes');
+  });
+
+  it('shows plain settings in one table and each group of settings in a table of its own', () => {
+    renderAt('/docs/routes', '/docs/:topic?', <DocsPage />);
+    const main = screen.getByRole('table', { name: 'Settings of Routes' });
+    expect(within(main).getByRole('columnheader', { name: 'Type' })).toBeInTheDocument();
+    expect(within(main).getByRole('rowheader', { name: /^path/ })).toBeInTheDocument();
+    expect(within(main).queryByRole('rowheader', { name: /timeouts\./ })).not.toBeInTheDocument();
+    const timeouts = screen.getByRole('table', { name: 'Settings of Routes: timeouts' });
+    expect(within(timeouts).getByRole('rowheader', { name: 'timeouts.connectMs' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
+  });
+
+  it('shows how far a tutorial goes and labels its code', () => {
+    renderAt('/docs/first-api', '/docs/:topic?', <DocsPage />);
+    const meta = screen.getByRole('list', { name: 'About this tutorial' });
+    expect(meta).toHaveTextContent('Tutorial 1 of 5');
+    expect(meta).toHaveTextContent('About 5 minutes');
+    expect(meta).toHaveTextContent('Needs the editor role');
+    expect(screen.getAllByRole('figure').length).toBeGreaterThan(0);
   });
 
   it('searches titles, keywords and setting names', async () => {
@@ -209,7 +243,7 @@ describe('docs', () => {
     renderAt('/docs', '/docs/:topic?', <DocsPage />);
     const nav = screen.getByRole('navigation', { name: 'Topics' });
     await user.type(screen.getByLabelText('Search the docs'), 'origin');
-    expect(within(nav).getByRole('link', { name: /^cors:/ })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'CORS' })).toBeInTheDocument();
     expect(within(nav).queryByRole('link', { name: 'Upstreams' })).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText('Search the docs'));
     await user.type(screen.getByLabelText('Search the docs'), 'hashKey');
