@@ -152,7 +152,7 @@ paths:
         An object kind's JSON Schema (2020-12): every spec field with title, description, default and range.
         Drives the console's forms and JSON editor suggestions; the gateway's decoder stays the authority
         (config-model ObjectSchemasTest keeps the two in step). `x-presence: true` marks optional objects whose
-        presence turns a feature on (retries, circuitBreaker, health checks).
+        presence turns a feature on (retries, circuitBreaker, health checks, websocket).
       parameters:
         - name: kind
           in: path

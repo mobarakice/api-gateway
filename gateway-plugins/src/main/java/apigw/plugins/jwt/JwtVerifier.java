@@ -36,8 +36,12 @@ public final class JwtVerifier {
     public sealed interface Result {
     }
 
-    /** Valid token. */
-    public record Valid(Issuer issuer, JsonNode claims) implements Result {
+    /**
+     * Valid token.
+     *
+     * @param validUntil last epoch second at which this token is still accepted (clock skew included)
+     */
+    public record Valid(Issuer issuer, JsonNode claims, long validUntil) implements Result {
     }
 
     /** Invalid token. */
@@ -161,7 +165,11 @@ public final class JwtVerifier {
         if (jti != null && jti.isTextual() && revocations.revoked(jti.textValue(), issuer.issuer(), now)) {
             return new Invalid(Reason.REVOKED);
         }
-        return new Valid(issuer, claims);
+        long until = exp.asLong() + skewSeconds;
+        if (issuer.maxAgeSeconds() > 0) {
+            until = Math.min(until, iat.asLong() + issuer.maxAgeSeconds() + skewSeconds);
+        }
+        return new Valid(issuer, claims, until);
     }
 
     private static boolean audienceMatches(JsonNode aud, Set<String> allowed) {

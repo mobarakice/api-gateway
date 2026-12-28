@@ -3,6 +3,7 @@ package apigw.app;
 import apigw.observability.metrics.MetricRegistry;
 import io.vertx.core.Handler;
 import io.vertx.core.http.HttpConnection;
+import io.vertx.core.net.NetSocket;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -34,5 +35,17 @@ final class Connections {
             open.increment();
             conn.closeHandler(v -> open.decrement());
         };
+    }
+
+    /**
+     * A client connection that had switched to WebSocket closed. Its {@link HttpConnection} was detached by
+     * the switch and does not report the close, so it is counted here.
+     */
+    void webSocketClosed(NetSocket socket) {
+        List<LongAdder> parts = active.get(socket.isSsl() ? "https" : "http");
+        if (parts != null) {
+            // Any part will do: the gauge is their sum.
+            parts.getFirst().decrement();
+        }
     }
 }

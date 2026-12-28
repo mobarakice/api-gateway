@@ -79,4 +79,17 @@ public interface Exchange {
 
     /** Observes the upstream response, if one is proxied. One tap per exchange; a second call replaces it. */
     void tapResponse(ResponseTap tap);
+
+    /** True when this is a valid WebSocket handshake on a route that allows them (ADR 0030). */
+    default boolean webSocket() {
+        return false;
+    }
+
+    /**
+     * Ties the WebSocket connection this handshake opens to the credential that allowed it. Authentication
+     * plugins call it after {@link #authenticate}, only when {@link #webSocket()} is true.
+     */
+    default void connectionGrant(apigw.core.auth.ConnectionGrant grant) {
+        // Only exchanges that can become long-lived connections keep it.
+    }
 }

@@ -113,6 +113,7 @@ public final class SnapshotCompiler {
         Map<String, RouteTrie.Builder> exact = new HashMap<>();
         Map<String, RouteTrie.Builder> wildcard = new HashMap<>();
         RouteTrie.Builder anyHost = null;
+        Map<String, CompiledRoute> webSocketRoutes = new HashMap<>();
         int served = 0;
         for (int i = 0; i < config.routes().size(); i++) {
             Route r = config.routes().get(i);
@@ -132,6 +133,9 @@ public final class SnapshotCompiler {
             CompiledRoute cr = route(r, s, upstreams.get(s.upstreamId()), settings, chain);
             // Lets the telemetry service drop meters of routes the published snapshot no longer has.
             ctx.use(cr.telemetry());
+            if (cr.maxWebSockets() > 0) {
+                webSocketRoutes.put(cr.id(), cr);
+            }
             var entry = new RouteTrie.Builder.Entry(cr, r.path(), r.match(), MethodBits.of(r.methods()),
                     r.headers(), r.query(), r.priority());
             if (r.hosts().isEmpty()) {
@@ -163,7 +167,8 @@ public final class SnapshotCompiler {
                 settings.viaName(), settings.maxRequestBodyBytes(),
                 settings.upstreamAllowCidrs().stream().map(Cidr::parse).toList());
         return new Snapshot(GENERATION.incrementAndGet(), config.revision(), cs, router, upstreams,
-                served, security, ctx.resources(), CachePurges.of(config.cachePurges()));
+                served, security, ctx.resources(), CachePurges.of(config.cachePurges()),
+                webSocketRoutes);
     }
 
     /** Per-compile state shared by the resolve calls. */
@@ -305,7 +310,8 @@ public final class SnapshotCompiler {
                 instances(logList, LogPlugin.class, LogPlugin[]::new),
                 slots(requestList), slots(headerList), slots(logList), r.tenantId(), r.path(),
                 services.find(RouteTelemetryFactory.class).map(f -> f.forRoute(r.id(), u.id()))
-                        .orElse(RouteTelemetry.NONE));
+                        .orElse(RouteTelemetry.NONE),
+                r.websocket() == null ? 0 : r.websocket().maxConnections());
     }
 
     private static List<Resolved> request(List<Resolved> plugins, Phase phase) {

@@ -5,6 +5,7 @@ import apigw.core.observe.RequestTelemetry;
 import apigw.core.observe.RouteTelemetry;
 import apigw.core.observe.RouteTelemetryFactory;
 import apigw.core.observe.Trace;
+import apigw.core.observe.WebSocketTelemetry;
 import apigw.core.plugin.Exchange;
 import apigw.core.plugin.PluginServices;
 import apigw.core.snapshot.CompiledRoute;
@@ -67,7 +68,8 @@ public final class GatewayTelemetry implements RequestTelemetry, RouteTelemetryF
         }
         routes.values().removeIf(m -> !inUse.contains(m));
         upstreams.keySet().retainAll(liveUpstreams);
-        for (String family : new String[] {RouteMeters.REQUESTS, RouteMeters.LOCAL, RouteMeters.DURATION}) {
+        for (String family : new String[] {RouteMeters.REQUESTS, RouteMeters.LOCAL, RouteMeters.DURATION,
+                RouteMeters.WS_REJECTED, RouteMeters.WS_CLOSED, RouteMeters.WS_BYTES}) {
             registry.removeIf(family, "route", id -> !liveRoutes.contains(id));
         }
         for (String family : new String[] {UpstreamMeters.ATTEMPTS, UpstreamMeters.LATENCY, UpstreamMeters.RETRIES}) {
@@ -153,6 +155,68 @@ public final class GatewayTelemetry implements RequestTelemetry, RouteTelemetryF
                 .field("bytesSent", request.response().bytesWritten())
                 .millis("durationMs", durationNanos)
                 .emit();
+    }
+
+    @Override
+    public WebSocketTelemetry webSocket(Exchange exchange, Trace trace) {
+        Principal p = exchange.principal();
+        return new Connection(exchange.route().telemetry() instanceof RouteMeters m ? m : null,
+                accessLog == TelemetryConfig.AccessLogMode.ALL, exchange.requestId(),
+                trace == null ? null : trace.traceId(), exchange.route().id(),
+                p == null || p.consumer() == null ? null : p.consumer().id(), p == null ? null : p.tenantId());
+    }
+
+    /** One WebSocket connection. Holds names only, never the exchange or its snapshot. */
+    private static final class Connection implements WebSocketTelemetry {
+        private final RouteMeters meters;
+        private final boolean log;
+        private final String requestId;
+        private final String traceId;
+        private final String routeId;
+        private final String consumerId;
+        private final String tenantId;
+        private long bytesReceived;
+        private long bytesSent;
+
+        Connection(RouteMeters meters, boolean log, String requestId, String traceId, String routeId,
+                String consumerId, String tenantId) {
+            this.meters = meters;
+            this.log = log;
+            this.requestId = requestId;
+            this.traceId = traceId;
+            this.routeId = routeId;
+            this.consumerId = consumerId;
+            this.tenantId = tenantId;
+        }
+
+        @Override
+        public void bytes(long fromClient, long fromUpstream) {
+            bytesReceived += fromClient;
+            bytesSent += fromUpstream;
+            if (meters != null) {
+                meters.webSocketBytes(fromClient, fromUpstream);
+            }
+        }
+
+        @Override
+        public void closed(CloseReason reason, long durationNanos) {
+            if (meters != null) {
+                meters.webSocketClosed(reason);
+            }
+            if (log && LogLine.enabled(ACCESS_LOGGER)) {
+                LogLine.info(ACCESS_LOGGER, "websocket closed")
+                        .field("requestId", requestId)
+                        .field("traceId", traceId)
+                        .field("routeId", routeId)
+                        .field("consumerId", consumerId)
+                        .field("tenantId", tenantId)
+                        .field("reason", reason.label())
+                        .field("bytesReceived", bytesReceived)
+                        .field("bytesSent", bytesSent)
+                        .millis("durationMs", durationNanos)
+                        .emit();
+            }
+        }
     }
 
     private static String protocol(HttpVersion v) {

@@ -34,6 +34,7 @@ Phase ACCESS · priority 2100 · authenticates ([ADR 0015](../adr/0015-authentic
 | `maxTokenBytes`    | integer  | `8192`          | 512–65536                                                |
 | `optional`         | boolean  | `false`         | Let requests without the header continue unauthenticated |
 | `forwardToken`     | boolean  | `true`          | `false` removes the header before proxying               |
+| `websocketProtocol` | boolean | `false`         | On WebSocket handshakes, also accept the token as a subprotocol ([below](#websockets)) |
 
 ### Issuer
 
@@ -67,6 +68,20 @@ Set exactly one key source per issuer.
 - Principal: `sub`, tenant, consumer, roles (consumer roles plus claim roles) and claims as attributes.
   A token tenant that differs from its consumer's tenant is rejected.
 - Skipped if an earlier plugin already authenticated.
+
+## WebSockets
+
+On a route with [`websocket`](../config/route.md#websockets) the token is checked on the handshake. The connection is
+closed when the token expires (`exp`, or `iat` plus `maxAgeSeconds`; in both cases plus `clockSkewSeconds`), when its
+`jti` is revoked, or when its consumer is removed.
+
+Browsers cannot set `Authorization` on a WebSocket. With `websocketProtocol: true` the token may be sent as a
+subprotocol entry instead: `Sec-WebSocket-Protocol: apigw.auth, bearer.<token>`.
+
+- Only on handshakes, and only if the header is missing. Two `bearer.` entries are a 401.
+- The entry never reaches the upstream. With `forwardToken` (the default) the upstream gets the token as
+  `Authorization: Bearer <token>`, as if the client had sent the header.
+- The entry is longer than the token by 7 characters; all request headers together may be 16 KiB.
 
 ## Revoking a token
 

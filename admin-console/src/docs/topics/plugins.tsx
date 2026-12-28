@@ -155,6 +155,7 @@ export const PLUGINS_A: DocTopic[] = [
       { path: 'maxTokenBytes', type: 'whole number', default: 8192, meaning: 'Largest token accepted. Bigger ones are refused without being read.' },
       { path: 'optional', type: 'yes / no', default: false, meaning: 'Yes lets requests with no token continue as anonymous. A token that is sent but invalid is always refused with 401.' },
       { path: 'forwardToken', type: 'yes / no', default: true, meaning: 'Yes passes the Authorization header on to your server. No removes it.' },
+      { path: 'websocketProtocol', type: 'yes / no', default: false, meaning: <>For WebSockets opened by a web page, which cannot send headers. Yes also accepts the token as the entry <code>bearer.TOKEN</code> in the connection's list of protocols. See <Link to="/docs/tutorial-websocket">the tutorial</Link>.</> },
     ],
     steps: attachSteps('jwt', (
       <p>Under <strong>Issuers</strong> add your login provider: its <strong>issuer</strong> address, the
@@ -193,6 +194,7 @@ export const PLUGINS_A: DocTopic[] = [
       { path: 'header', type: 'text', default: 'x-api-key', meaning: 'Name of the header that carries the key.' },
       { path: 'optional', type: 'yes / no', default: false, meaning: 'Yes lets requests with no key continue as anonymous. A wrong key is still refused with 401.' },
       { path: 'hideCredentials', type: 'yes / no', default: true, meaning: 'Yes removes the key header before the request goes to your server, so your server never sees the key.' },
+      { path: 'websocketProtocol', type: 'yes / no', default: false, meaning: <>For WebSockets opened by a web page, which cannot send headers. Yes also accepts the key as the entry <code>apikey.KEY</code> in the connection's list of protocols. Anyone who opens the page can read a key inside it, so prefer <Link to="/docs/jwt">jwt</Link> there.</> },
     ],
     steps: attachSteps('key-auth', (
       <p>You can leave everything as it is: the key is read from <code>x-api-key</code>. Change <strong>Header</strong>

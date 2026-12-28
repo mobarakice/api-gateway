@@ -12,7 +12,8 @@
     "clockSkewSeconds": { "type": "integer", "minimum": 0, "maximum": 300, "default": 60 },
     "maxTokenBytes": { "type": "integer", "minimum": 512, "maximum": 65536, "default": 8192 },
     "optional": { "type": "boolean", "default": false, "description": "Continue without a principal when no token is sent (an invalid token is always 401). Tenant routes still require a principal." },
-    "forwardToken": { "type": "boolean", "default": true, "description": "Keep the Authorization header on the upstream request." }
+    "forwardToken": { "type": "boolean", "default": true, "description": "Keep the Authorization header on the upstream request." },
+    "websocketProtocol": { "type": "boolean", "default": false, "description": "On WebSocket handshakes, also accept the token as a 'bearer.<token>' entry of Sec-WebSocket-Protocol (browsers cannot set headers). The entry never reaches the upstream." }
   },
   "$defs": {
     "algorithm": { "enum": ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA", "HS256", "HS384", "HS512"] },

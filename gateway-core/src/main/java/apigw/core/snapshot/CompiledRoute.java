@@ -32,12 +32,14 @@ public final class CompiledRoute {
     private final String tenantId;
     private final String path;
     private final RouteTelemetry telemetry;
+    private final int maxWebSockets;
 
     CompiledRoute(String id, String serviceId, CompiledUpstream upstream, ResolvedTimeouts timeouts,
             RetryPolicy retries, boolean preserveHost, List<String> paramNames, RequestPlugin[] rewrite,
             RequestPlugin[] access,
             RequestPlugin[] beforeProxy, ResponseHeadersPlugin[] headerFilter, LogPlugin[] log, int[] requestSlots,
-            int[] headerFilterSlots, int[] logSlots, String tenantId, String path, RouteTelemetry telemetry) {
+            int[] headerFilterSlots, int[] logSlots, String tenantId, String path, RouteTelemetry telemetry,
+            int maxWebSockets) {
         this.id = id;
         this.serviceId = serviceId;
         this.upstream = upstream;
@@ -57,6 +59,7 @@ public final class CompiledRoute {
         this.tenantId = tenantId;
         this.path = path;
         this.telemetry = telemetry;
+        this.maxWebSockets = maxWebSockets;
         if (requestSlots.length != requestChain.length || headerFilterSlots.length != headerFilter.length
                 || logSlots.length != log.length) {
             throw new IllegalArgumentException("slot arrays must parallel the plugin arrays");
@@ -84,6 +87,11 @@ public final class CompiledRoute {
     /** This route's meters (resolved at compile time). */
     public RouteTelemetry telemetry() {
         return telemetry;
+    }
+
+    /** Open WebSocket connections allowed on this gateway; 0 = handshakes are not proxied. */
+    public int maxWebSockets() {
+        return maxWebSockets;
     }
 
     /** Owning tenant, or null. */

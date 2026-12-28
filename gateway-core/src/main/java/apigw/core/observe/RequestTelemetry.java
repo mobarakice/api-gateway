@@ -37,4 +37,12 @@ public interface RequestTelemetry {
 
     /** A routed exchange finished (once). Records route meters, the access log line and the server span. */
     void completed(Exchange exchange, int status, boolean local, long durationNanos, Trace trace);
+
+    /**
+     * The exchange became a WebSocket connection (called just before {@link #completed} with status 101).
+     * The result must not hold on to the exchange or its snapshot: it lives as long as the connection.
+     */
+    default WebSocketTelemetry webSocket(Exchange exchange, Trace trace) {
+        return WebSocketTelemetry.NONE;
+    }
 }

@@ -14,6 +14,11 @@ final class UpstreamClients {
     private UpstreamClients() {
     }
 
+    /** Options for WebSocket connections: as {@link #options}, but always HTTP/1.1, which has the upgrade. */
+    static HttpClientOptions webSocketOptions(CompiledUpstream definition) {
+        return options(definition).setUseAlpn(false).setProtocolVersion(HttpVersion.HTTP_1_1);
+    }
+
     static HttpClientOptions options(CompiledUpstream definition) {
         HttpClientOptions o = new HttpClientOptions()
                 .setTcpNoDelay(true)

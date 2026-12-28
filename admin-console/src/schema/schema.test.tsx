@@ -277,6 +277,15 @@ describe('object schemas', () => {
     expect(JSON.parse(screen.getByTestId('value').textContent)).toBeNull();
   });
 
+  it('turns WebSocket on for a route', async () => {
+    const user = userEvent.setup();
+    render(<Harness schema={objectSchema('route')} errors={new Map()} />);
+    await user.click(screen.getByLabelText('Enable websocket'));
+    expect(JSON.parse(screen.getByTestId('value').textContent)).toEqual({ websocket: {} });
+    await user.type(screen.getByLabelText(/^Max connections/), '50');
+    expect(JSON.parse(screen.getByTestId('value').textContent)).toEqual({ websocket: { maxConnections: 50 } });
+  });
+
   it('stores checked methods in the schema order', async () => {
     const user = userEvent.setup();
     render(<Harness schema={objectSchema('route')} errors={new Map()} />);

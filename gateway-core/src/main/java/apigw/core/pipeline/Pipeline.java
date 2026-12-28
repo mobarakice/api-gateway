@@ -64,8 +64,13 @@ public final class Pipeline implements Handler<HttpServerRequest> {
         // The body is read by the forwarder (or a buffering plugin) once the chain admits the request.
         request.pause();
         int[] params = match.paramCount() == 0 ? NO_PARAMS : match.paramOffsets();
-        new ExchangeImpl(request, snapshot, match.route(), params, forwarder, requestId, host, start, telemetry,
-                trace).run();
+        ExchangeImpl exchange = new ExchangeImpl(request, snapshot, match.route(), params, forwarder, requestId, host,
+                start, telemetry, trace);
+        if (match.route().maxWebSockets() > 0 && WebSocketHandshake.requested(request)) {
+            exchange.runWebSocket();
+        } else {
+            exchange.run();
+        }
     }
 
     private void reject(HttpServerRequest request, int status, String requestId, Trace trace, long start) {

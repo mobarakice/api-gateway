@@ -18,6 +18,8 @@ final class UpstreamGauges {
         metrics.gaugeFamily("gw_upstream_breakers_open",
                 "Event loops whose circuit breaker for the upstream is open or half-open (0 = closed everywhere).",
                 List.of("upstream"), sink -> collect(upstreams, true).forEach((id, v) -> sink.sample(v, id)));
+        metrics.gaugeFamily("gw_websocket_connections", "Open WebSocket connections, handshakes in progress included.",
+                List.of("route"), sink -> upstreams.webSockets().sample((id, n) -> sink.sample(n, id)));
     }
 
     private static Map<String, Integer> collect(Upstreams upstreams, boolean breakers) {

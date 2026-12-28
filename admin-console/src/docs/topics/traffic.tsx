@@ -5,7 +5,7 @@ import { createSteps, METHODS, pluginListFields, retryFields, timeoutFields } fr
 export const TRAFFIC: DocTopic[] = [
   {
     id: 'routes', title: 'Routes', group: 'Traffic', schema: { kind: 'object', name: 'route' },
-    keywords: 'path match prefix exact template hosts methods priority publish unpublish enabled 404 url',
+    keywords: 'path match prefix exact template hosts methods priority publish unpublish enabled 404 url websocket ws wss live realtime',
     summary: 'Rules that pick which requests go to which service.',
     intro: (
       <>
@@ -32,6 +32,8 @@ export const TRAFFIC: DocTopic[] = [
       { path: 'query', type: 'name / value pairs', meaning: 'Only requests with these query parameters and exactly these values match. Values are compared as sent, still encoded.' },
       { path: 'enabled', type: 'yes / no', default: true, meaning: 'Shown as “Published”. Choose no to keep the route but stop the gateways from using it.' },
       { path: 'preserveHost', type: 'yes / no', default: false, meaning: 'Yes sends the caller\'s Host header to your server. No sends the server\'s own address.' },
+      { path: 'websocket', type: 'group of settings', meaning: <>Allows WebSockets: long-lived connections that carry messages both ways. Present means on. The route's plugins check the caller once, when the connection opens. See <Link to="/docs/tutorial-websocket">Live updates over a WebSocket</Link>.</> },
+      { path: 'websocket.maxConnections', type: 'whole number', default: 1000, meaning: 'Most WebSockets this route may have open on one gateway (1–100000). More are refused with 503.' },
       ...timeoutFields('timeouts'),
       ...retryFields(),
       ...pluginListFields('Plugins for this route only. They replace service and global plugins with the same name.'),
@@ -53,6 +55,12 @@ export const TRAFFIC: DocTopic[] = [
         value: { path: '/users/{id}', match: 'template', methods: ['GET'], serviceId: 'users', timeouts: { firstByteMs: 3000 } },
         note: <p>Only <code>GET /users/42</code> matches, not <code>/users</code> and not <code>/users/42/posts</code>.
           Waiting for the first byte is limited to 3 seconds here.</p>,
+      },
+      {
+        title: 'Live updates over a WebSocket', id: 'live',
+        value: { path: '/live', serviceId: 'live', websocket: { maxConnections: 5000 } },
+        note: <p>Add <Link to="/docs/jwt">jwt</Link> or <Link to="/docs/key-auth">key-auth</Link> to the route or its
+          service, so that only known callers can connect.</p>,
       },
     ],
   },

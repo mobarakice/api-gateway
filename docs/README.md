@@ -20,6 +20,7 @@ without updating every reference.
 | [guides/deploy-docker.md](guides/deploy-docker.md) | Local Compose stack (etcd, Redis, gateways, control plane, Keycloak, console); running the images elsewhere |
 | [guides/user-guide.md](guides/user-guide.md) | Sign in, change sets, publish your first API, plugins, consumers, rollback (console and Admin API) |
 | [guides/configure-with-files.md](guides/configure-with-files.md) | Run the gateway with a JSON config file (dev and tests), and how file objects map to etcd keys |
+| [guides/websockets.md](guides/websockets.md) | Turn on WebSockets for a route, connect with a JWT or an API key (browser and server), reconnect, troubleshoot |
 | [guides/issue-jwt-tokens.md](guides/issue-jwt-tokens.md) | Write a token issuer the `jwt` plugin accepts: HS256 pitfalls, RS256 + JWKS service, key rotation |
 
 ### 3. Architecture
@@ -30,7 +31,7 @@ without updating every reference.
 | [architecture/config-lifecycle.md](architecture/config-lifecycle.md) | How configuration is loaded, validated, swapped and recovered (file and etcd) |
 | [architecture/etcd-keys.md](architecture/etcd-keys.md) | etcd key layout, value envelope, size limits |
 | [architecture/risks.md](architecture/risks.md) | Risk register |
-| [adr/](adr/) | Architecture decision records 0001–0029 (index in the [overview](architecture/overview.md#adrs)) |
+| [adr/](adr/) | Architecture decision records 0001–0030 (index in the [overview](architecture/overview.md#adrs)) |
 
 ### 4. Configuration reference
 | Document | Purpose |

@@ -14,9 +14,9 @@ if you change a command, module, or convention, update this file in the same com
 | `build-logic/` | Gradle convention plugins (java, quality, native). Shared build rules live here, not in module scripts |
 | `gradle/libs.versions.toml` | Every dependency and plugin version. Never hardcode versions in module build files |
 | `config-model/` | Config DTOs and JSON Schemas shared by gateway and control plane: `schemas/plugins/` (validated), `schemas/objects/` (one per object kind, UI hints served at `GET /admin/v1/schemas/{kind}`, incl. short `x-placeholder` texts; `ObjectSchemasTest` keeps them equal to `ConfigDecoder`'s field sets and defaults, ADR 0028) |
-| `gateway-core/` | Request pipeline, routing trie, immutable snapshot model, plugin SPI and registry. Unpublished routes (`enabled: false`) are compiled but not routed (ADR 0029) |
+| `gateway-core/` | Request pipeline, routing trie, immutable snapshot model, plugin SPI and registry. Unpublished routes (`enabled: false`) are compiled but not routed (ADR 0029). WebSocket handshake rules (`pipeline/WebSocketHandshake`) and `auth/ConnectionGrant` (ADR 0030) |
 | `gateway-plugins/` | Built-in plugins: `jwt` (+ OIDC key sets), `key-auth`, `authz`, `headers`, `cors`, `ip-restriction`, `uri-blocker`, `header-blocker`, `request-size-limit`, `request-transform` (incl. regex rewrite), `rate-limit` (ADR 0018), `cache` (ADR 0019); RE2J pattern helpers in `support/Patterns` (ADR 0027); minimal RESP2 Redis client (`redis/`). Test fixtures (`TestJwt`, JDK-signed tokens) in `src/testFixtures` |
-| `gateway-proxy/` | Upstream pools, load balancing, SSRF connect-time resolver (`TargetResolver`), circuit breaker, passive ejection + active health checks, retries with budget (ADR 0017), response tap, streaming proxy |
+| `gateway-proxy/` | Upstream pools, load balancing, SSRF connect-time resolver (`TargetResolver`), circuit breaker, passive ejection + active health checks, retries with budget (ADR 0017), response tap, streaming proxy, WebSocket byte relay with its own upstream pool (`WebSocketTunnel*`, ADR 0030) |
 | `gateway-config/` | etcd HTTP/JSON client, config worker (`worker/`: sync, watch, LKG, heartbeat — ADR 0014), file source |
 | `gateway-observability/` | In-house metric registry + Prometheus text (`metrics/`), W3C trace context + OTLP/HTTP JSON exporter (`tracing/`), SLF4J JSON log provider (`logging/`) — ADR 0007, 0023. No Micrometer/OTel SDK. Gateway wiring in `gateway-app/.../telemetry/`; core SPI in `gateway-core/.../observe/` |
 | `gateway-app/` | `main`, wiring, Native Image metadata |
@@ -138,7 +138,10 @@ For anything in the request path or config worker, also run the native build and
   and only for plugins already in the route chain (ADR 0016).
 - Authenticating plugins return `authenticates() == true` and call `exchange.authenticate(principal)`;
   identity headers (`x-consumer-id`, `x-tenant-id`, ...) are set only there and always stripped inbound.
-  Tenant routes must have one in their chain.
+  Tenant routes must have one in their chain. They also call `exchange.connectionGrant(...)`: open WebSockets are
+  re-checked against it every second and closed when the credential expires or is revoked (ADR 0030).
+- On a WebSocket handshake (`exchange.webSocket()`) a plugin must not answer from a cache or need a body. `authz` and
+  `rate-limit` see the handshake only, never single messages.
 - The gateway and the control plane validate against the same schema file. Change the schema and
   you must update: validation tests, the plugin's doc page, its console docs topic (`admin-console/src/docs/topics/`,
   one row per setting), and any console form overrides.
@@ -197,7 +200,7 @@ For anything in the request path or config worker, also run the native build and
 - Config worker changes must keep these cases green: etcd down at boot, etcd restart, leader
   change, compaction during watch, invalid change rejected, LKG restore.
 - Security changes must keep the security suite green: JWT alg confusion, expired/wrong-issuer/
-  wrong-audience tokens, cross-tenant access, smuggling, SSRF incl. DNS rebinding, Admin API
+  wrong-audience tokens, cross-tenant access, smuggling (incl. WebSocket upgrades), SSRF incl. DNS rebinding, Admin API
   privilege escalation, gateway etcd role cannot write, no secrets in logs or responses.
 - If Docker, GraalVM, or hardware for a test is unavailable, mark it `BLOCKED: <reason>` in
   `PROGRESS.md`. Never report a mock, a JVM run, or an estimate as the real thing.

@@ -89,6 +89,13 @@ public final class ConfigValidator {
             String p = "routes[" + i + "]";
             route(r, p, serviceIds);
             retries(r.retries(), p + ".retries");
+            if (r.websocket() != null) {
+                range(r.websocket().maxConnections(), 1, WebSocketPolicy.MAX_CONNECTIONS,
+                        p + ".websocket.maxConnections");
+                if (!r.methods().isEmpty() && !r.methods().contains("GET")) {
+                    err(p + ".websocket", "WebSocket handshakes are GET requests; add GET to methods");
+                }
+            }
             tenantId(r.tenantId(), p + ".tenantId");
             crossTenant(r.tenantId(), serviceTenant.get(r.serviceId()), p + ".serviceId", "service");
             // An unpublished route may duplicate a served one (a staged replacement, say); two served may not.

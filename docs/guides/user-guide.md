@@ -249,6 +249,7 @@ api -X PUT "$API/routes/users?changeset=$CS" -d '{"spec":{
 - Leaving `hosts` empty matches any host. `*.example.com` is allowed.
 - Among equal matches, the higher `priority` wins.
 - `preserveHost: true` forwards the client's `Host` header instead of the upstream's.
+- **WebSocket** (`websocket`, default off): allow long-lived two-way connections. See the [WebSocket guide](websockets.md).
 - **Published** (`enabled`, default on): turn it off to keep the route without serving it
   ([below](#unpublish-a-route)).
 

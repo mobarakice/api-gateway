@@ -266,6 +266,91 @@ curl -si https://gateway.example.com/products | grep -i x-cache
     after: <p>Details: <Link to="/docs/cors">cors</Link>, <Link to="/docs/cache">cache</Link>.</p>,
   },
   {
+    id: 'tutorial-websocket', title: 'Live updates over a WebSocket', group: 'Tutorials',
+    keywords: 'tutorial websocket ws wss realtime live push jwt api key browser subprotocol 101 1006 reconnect ping',
+    summary: 'Sign in with a token or an API key, then keep one two-way connection open.',
+    intro: (
+      <p>Goal: signed-in users open one lasting connection to <code>/live</code>, get updates as they happen and send
+        data back. Such a connection is called a <strong>WebSocket</strong>. You need a service <code>live</code> whose
+        server speaks WebSocket, and a login provider that issues tokens (as in
+        {' '}<Link to="/docs/tutorial-jwt">Protect an API with JWT</Link>). The gateway checks the caller and passes the
+        messages through; it does not create messages itself.</p>
+    ),
+    stepsHeading: 'Steps',
+    steps: [
+      CHANGE_SET_STEP,
+      {
+        title: 'Create the route and turn on WebSocket',
+        body: (
+          <>
+            <p><Link to="/objects/routes/new">Routes → New route</Link>, name <code>live</code>, path
+              {' '}<code>/live</code>, service <code>live</code>. Tick <strong>Enable websocket</strong>.</p>
+            <Code>{`{ "id": "live", "spec": {
+  "path": "/live",
+  "serviceId": "live",
+  "websocket": { "maxConnections": 1000 }
+} }`}</Code>
+          </>
+        ),
+      },
+      {
+        title: 'Add the sign-in check',
+        body: (
+          <>
+            <p>On the same route add <code>jwt</code>. A web page cannot send headers when it opens a WebSocket, so turn on
+              {' '}<strong>websocketProtocol</strong>. Stage the route.</p>
+            <Code>{`{ "name": "jwt", "config": {
+  "issuers": [ {
+    "issuer": "https://idp.example.com/realms/shop",
+    "audiences": ["live"],
+    "algorithms": ["RS256"],
+    "discovery": true
+  } ],
+  "websocketProtocol": true
+} }`}</Code>
+            <p>For callers with an API key use <Link to="/docs/key-auth">key-auth</Link> instead. To accept both, add
+              both and set <code>optional</code> to yes on <code>jwt</code> only.</p>
+          </>
+        ),
+      },
+      PUBLISH_STEP,
+      {
+        title: 'Connect from a program',
+        body: (
+          <Code>{`npx wscat -c wss://gateway.example.com/live -H "Authorization: Bearer $TOKEN"
+# with key-auth:
+npx wscat -c wss://gateway.example.com/live -H "x-api-key: $KEY"
+# without either: 401`}</Code>
+        ),
+      },
+      {
+        title: 'Connect from a web page',
+        body: (
+          <>
+            <Code>{`const ws = new WebSocket('wss://gateway.example.com/live',
+  ['apigw.auth', 'bearer.' + token]);
+ws.onmessage = (e) => show(e.data);
+ws.onopen = () => ws.send('hello');`}</Code>
+            <p>Always include <code>apigw.auth</code>: it is what the gateway answers with. Never put the token in the
+              address, because addresses are written to logs.</p>
+          </>
+        ),
+      },
+      {
+        title: 'Reconnect when it closes',
+        body: (
+          <p>The gateway closes the connection when the token expires or is revoked, when the key is removed, when the
+            route is unpublished, and when nothing was sent for about a minute. The page only sees code 1006. So: send
+            something at least every 50 seconds, and after a close wait a few random seconds, get a fresh token if
+            needed and connect again.</p>
+        ),
+      },
+    ],
+    after: <p>Settings: <Link to="/docs/routes">routes</Link>, <Link to="/docs/jwt">jwt</Link>,
+      {' '}<Link to="/docs/key-auth">key-auth</Link>. Policies and rate limits are checked when the connection opens, not
+      for each message.</p>,
+  },
+  {
     id: 'tutorial-rollout', title: 'Roll out safely and roll back', group: 'Tutorials',
     keywords: 'tutorial canary weight unpublish rollback history safe deploy new version',
     summary: 'Send a small share of traffic to a new version, take a route out, and undo a publish.',

@@ -36,4 +36,9 @@ public interface RouteTelemetry {
      * @param attempt       0 for the first attempt, 1.. for retries
      */
     void attempt(AttemptOutcome outcome, int status, long durationNanos, int attempt);
+
+    /** A WebSocket handshake was refused because the route is at its connection limit. */
+    default void webSocketRejected() {
+        // Intentionally empty.
+    }
 }

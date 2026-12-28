@@ -34,8 +34,9 @@ public final class ConfigDecoder {
     static final Set<String> SETTINGS_FIELDS = Set.of("trustedProxies", "stripRequestHeaders", "viaName",
             "defaultTimeouts", "maxRequestBodyBytes", "upstreamAllowCidrs");
     static final Set<String> ROUTE_FIELDS = Set.of("id", "hosts", "methods", "path", "match", "headers", "query",
-            "priority", "serviceId", "timeouts", "plugins", "preserveHost", "retries", "enabled", "kind",
+            "priority", "serviceId", "timeouts", "plugins", "preserveHost", "retries", "enabled", "websocket", "kind",
             "schemaVersion", "tenantId", "updatedAt", "updatedBy");
+    static final Set<String> WEBSOCKET_FIELDS = Set.of("maxConnections");
     static final Set<String> SERVICE_FIELDS = Set.of("id", "upstreamId", "timeouts", "plugins", "retries", "kind",
             "schemaVersion", "tenantId", "updatedAt", "updatedBy");
     static final Set<String> RETRIES_FIELDS = Set.of("attempts", "on", "backoffMs", "maxBackoffMs", "budgetPercent",
@@ -258,7 +259,16 @@ public final class ConfigDecoder {
                 boolField(n, path, "preserveHost", false),
                 n.has("retries") ? retries(n.get("retries"), path + ".retries") : null,
                 tenant(n, path),
-                boolField(n, path, "enabled", true));
+                boolField(n, path, "enabled", true),
+                n.has("websocket") ? webSocket(n.get("websocket"), path + ".websocket") : null);
+    }
+
+    private WebSocketPolicy webSocket(JsonNode n, String path) {
+        if (!object(n, path)) {
+            return null;
+        }
+        known(n, path, WEBSOCKET_FIELDS);
+        return new WebSocketPolicy(intField(n, path, "maxConnections", WebSocketPolicy.DEFAULTS.maxConnections()));
     }
 
     private Service service(JsonNode n, String path) {

@@ -104,6 +104,23 @@
     "retries": {
       "$ref": "#/$defs/retries"
     },
+    "websocket": {
+      "title": "WebSocket",
+      "description": "Present = on (ADR 0030). WebSocket handshakes pass the route's plugins, then the connection is relayed both ways. Other requests on the route are not affected.",
+      "x-presence": true,
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxConnections": {
+          "title": "Max connections",
+          "description": "Open connections of this route per gateway; beyond that 503.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000,
+          "default": 1000
+        }
+      }
+    },
     "plugins": {
       "title": "Plugins",
       "type": "array",

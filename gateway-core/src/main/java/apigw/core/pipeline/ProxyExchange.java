@@ -31,4 +31,22 @@ public interface ProxyExchange extends Exchange {
 
     /** The tap a plugin registered, or null. */
     apigw.core.plugin.ResponseTap responseTap();
+
+    /** The grant set by {@link #connectionGrant(apigw.core.auth.ConnectionGrant)}, or null (anonymous). */
+    apigw.core.auth.ConnectionGrant connectionGrant();
+
+    /**
+     * Detaches this exchange from the client connection, which is about to stop speaking HTTP. Call after
+     * {@link #beginResponse} with 101 and before switching; then {@link #upgraded()} or {@link #upgradeFailed()}.
+     */
+    void beginUpgrade();
+
+    /**
+     * The client connection switched to WebSocket: finishes the exchange (its duration is the handshake's)
+     * and returns the telemetry for the connection.
+     */
+    apigw.core.observe.WebSocketTelemetry upgraded();
+
+    /** The client connection could not be switched: closes it and finishes the exchange. */
+    void upgradeFailed();
 }

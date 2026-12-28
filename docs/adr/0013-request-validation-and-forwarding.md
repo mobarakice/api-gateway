@@ -1,6 +1,6 @@
 # 0013 Request validation, path policy and forwarding headers
 
-- Status: Accepted (2026-11-19, M2)
+- Status: Accepted (2026-11-19, M2), amended by [0030](0030-websocket-proxying.md) (2026-12-28)
 
 ## Context
 A proxy that interprets a request differently from the upstream enables request smuggling and
@@ -26,6 +26,10 @@ characters, malformed `%` escapes, and percent-encoded `/`, `\`, `.` or control 
 **Hop-by-hop headers** (RFC 9110 §7.6.1) are dropped in both directions: `Connection` and every header
 it names, `Keep-Alive`, `Proxy-Connection`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`,
 `Proxy-Authenticate`, `Proxy-Authorization`, `HTTP2-Settings`.
+
+*Amendment (ADR 0030):* on a route with `websocket`, a valid WebSocket handshake is sent on with
+`Connection: Upgrade` and `Upgrade: websocket`, written by the gateway. Any other upgrade is still dropped. A `101`
+from the upstream that does not complete such a handshake is a 502, on every route.
 
 **Identity headers** listed in `settings.stripRequestHeaders` (default: `x-consumer-id`,
 `x-consumer-username`, `x-tenant-id`, `x-authenticated-user`, `x-authenticated-scope`,

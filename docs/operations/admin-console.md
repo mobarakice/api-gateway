@@ -62,7 +62,7 @@ The full walkthrough, with the console and API forms of each step, is in the use
   **All | Published | Unpublished** filter and a **Publish** / **Unpublish** button per row
   ([ADR 0029](../adr/0029-route-publish-dashboard-docs.md)); without a selected change set the button is disabled.
 - **Docs and tutorials** (`/docs`, one page per topic at `/docs/<topic>`): an overview, how the objects fit
-  together, five step-by-step tutorials (first API, JWT and roles, per-consumer rate limits, CORS and caching,
+  together, six step-by-step tutorials (first API, JWT and roles, per-consumer rate limits, CORS and caching, WebSockets,
   safe rollout and rollback), and one page for every object kind, every plugin and Settings. Each of those has
   the same parts: what it is, a table of every setting with its default and meaning, steps in the console, and
   a checked example. A search box in the sidebar matches titles, keywords and setting names. Lists, forms,

@@ -14,13 +14,15 @@ import java.util.Set;
  * @param security   consumers, API keys and revocations for authentication plugins
  * @param resources  long-lived objects plugin instances depend on (see {@code PluginContext#use})
  * @param cachePurges route and tag invalidations for the response cache
+ * @param webSocketRoutes served routes that allow WebSockets, by ID: open connections are checked against it
  */
 public record Snapshot(long generation, long revision, CompiledSettings settings, Router router,
         Map<String, CompiledUpstream> upstreams, int routeCount, SecurityIndex security, Set<Object> resources,
-        CachePurges cachePurges) {
+        CachePurges cachePurges, Map<String, CompiledRoute> webSocketRoutes) {
 
     public Snapshot {
         upstreams = Map.copyOf(upstreams);
         resources = Set.copyOf(resources);
+        webSocketRoutes = Map.copyOf(webSocketRoutes);
     }
 }

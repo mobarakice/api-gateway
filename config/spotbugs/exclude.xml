@@ -11,4 +11,9 @@
         <Class name="~.*Test(\$.*)?"/>
         <Bug pattern="NP_NONNULL_PARAM_VIOLATION,RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT,SIC_INNER_SHOULD_BE_STATIC"/>
     </Match>
+    <!-- One test proves that open WebSockets do not keep replaced snapshots in memory; it has to collect to see it. -->
+    <Match>
+        <Class name="apigw.proxy.WebSocketTest"/>
+        <Bug pattern="DM_GC"/>
+    </Match>
 </FindBugsFilter>

@@ -55,10 +55,11 @@ class ObjectSchemasTest {
     private static List<Kind> kinds() {
         return List.of(
                 new Kind("route", """
-                        {"id": "r", "path": "/a", "serviceId": "s", "retries": {},
+                        {"id": "r", "path": "/a", "serviceId": "s", "retries": {}, "websocket": {},
                          "plugins": [{"name": "cors"}]}""",
                         n -> ConfigDecoder.decodeRoute(n, "r"),
-                        fields(Map.of("", ConfigDecoder.ROUTE_FIELDS), TIMEOUTS, RETRIES, PLUGIN_REF),
+                        fields(Map.of("", ConfigDecoder.ROUTE_FIELDS, "/properties/websocket",
+                                ConfigDecoder.WEBSOCKET_FIELDS), TIMEOUTS, RETRIES, PLUGIN_REF),
                         Set.of("timeouts")),
                 new Kind("service", """
                         {"id": "s", "upstreamId": "u", "retries": {}, "plugins": [{"name": "cors"}]}""",

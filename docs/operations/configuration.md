@@ -164,6 +164,8 @@ Generic RFC 9457 bodies with the request ID, never upstream addresses or config 
 | `CONNECT`                                   | 501                              |
 | No route                                    | 404                              |
 | Body over `maxRequestBodyBytes`             | 413                              |
+| WebSocket handshake malformed / wrong version | 400 / 426                      |
+| Route at `websocket.maxConnections`         | 503                              |
 | Upstream connect/protocol failure           | 502                              |
 | Pool wait queue full                        | 503                              |
 | First-byte or total timeout                 | 504                              |
@@ -175,7 +177,7 @@ The file is re-read when its modification time or size changes. Replace it atomi
 file, then rename). A change that fails to parse, validate or compile is logged
 (`config file change rejected`) and the current snapshot keeps serving. Upstream pools survive a reload
 unless that upstream's connection settings or targets changed; changed or removed pools are retired
-gracefully (in-flight requests complete, up to 30 s).
+gracefully (in-flight requests complete, up to 30 s; WebSockets still open on the old pool are closed then).
 
 ## etcd source
 

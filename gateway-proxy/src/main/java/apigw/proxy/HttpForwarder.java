@@ -1,14 +1,18 @@
 package apigw.proxy;
 
 import apigw.core.pipeline.Forwarder;
+import apigw.core.pipeline.Problems;
 import apigw.core.pipeline.ProxyExchange;
 import apigw.core.snapshot.CompiledUpstream;
 import apigw.core.snapshot.Snapshot;
+import apigw.core.snapshot.SnapshotHolder;
 import io.vertx.core.Vertx;
+import io.vertx.core.net.NetSocket;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
  * Streams admitted requests to upstream targets. One instance per event loop, used only from that
@@ -26,6 +30,8 @@ public final class HttpForwarder implements Forwarder {
     private final Map<String, RetryBudget> budgets = new HashMap<>();
     /** Concurrent only so metrics can read it from the scrape thread; written by this loop alone. */
     private final Map<String, UpstreamState> states = new ConcurrentHashMap<>();
+    private final WebSocketLimits webSocketLimits;
+    private final WebSocketTunnels webSockets;
     private long generation;
 
     public HttpForwarder(Vertx vertx) {
@@ -41,6 +47,25 @@ public final class HttpForwarder implements Forwarder {
      *               are not run (passive ejection and breakers still work)
      */
     public HttpForwarder(Vertx vertx, TargetResolver resolver, HealthChecker health) {
+        this(vertx, resolver, health, new SnapshotHolder(), new WebSocketLimits(), client -> { });
+    }
+
+    /**
+     * @param snapshots        where open WebSocket connections find the current configuration
+     * @param webSocketLimits  process-wide connection counts shared by all event loops
+     * @param webSocketClosed  told about every client socket that ends as a WebSocket: the HTTP connection it
+     *                         started as no longer reports its close
+     */
+    public HttpForwarder(Vertx vertx, TargetResolver resolver, HealthChecker health, SnapshotHolder snapshots,
+            WebSocketLimits webSocketLimits, Consumer<NetSocket> webSocketClosed) {
+        this(vertx, resolver, health, webSocketLimits,
+                new WebSocketTunnels(vertx, snapshots, webSocketClosed, WebSocketTunnels.IDLE));
+    }
+
+    HttpForwarder(Vertx vertx, TargetResolver resolver, HealthChecker health, WebSocketLimits webSocketLimits,
+            WebSocketTunnels webSockets) {
+        this.webSocketLimits = webSocketLimits;
+        this.webSockets = webSockets;
         this.vertx = vertx;
         this.resolver = resolver;
         this.health = health;
@@ -51,6 +76,15 @@ public final class HttpForwarder implements Forwarder {
         Snapshot snapshot = exchange.snapshot();
         if (snapshot.generation() > generation) {
             reconcile(snapshot);
+        }
+        WebSocketLimits.Slot slot = null;
+        if (exchange.webSocket()) {
+            slot = webSocketLimits.acquire(exchange.route());
+            if (slot == null) {
+                exchange.route().telemetry().webSocketRejected();
+                exchange.respond(503, Problems.title(503));
+                return;
+            }
         }
         CompiledUpstream def = exchange.route().upstream();
         UpstreamState state = states.get(def.id());
@@ -65,7 +99,7 @@ public final class HttpForwarder implements Forwarder {
         }
         RetryBudget budget = exchange.route().retries().attempts() == 0 ? null
                 : budgets.computeIfAbsent(exchange.route().id(), k -> new RetryBudget());
-        new ProxyCall(vertx, resolver, state, exchange, budget).start();
+        new ProxyCall(vertx, resolver, state, exchange, budget, slot == null ? null : webSockets, slot).start();
     }
 
     private void reconcile(Snapshot snapshot) {
@@ -100,8 +134,9 @@ public final class HttpForwarder implements Forwarder {
         }
     }
 
-    /** Retires every pool (verticle stop). */
+    /** Closes WebSocket connections still open and retires every pool (verticle stop). */
     public void close() {
+        webSockets.closeAll();
         states.values().forEach(UpstreamState::retire);
         states.clear();
     }

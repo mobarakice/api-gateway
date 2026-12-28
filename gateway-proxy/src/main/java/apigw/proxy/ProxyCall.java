@@ -6,6 +6,7 @@ import apigw.core.observe.Trace;
 import apigw.core.pipeline.Headers;
 import apigw.core.pipeline.Problems;
 import apigw.core.pipeline.ProxyExchange;
+import apigw.core.pipeline.WebSocketHandshake;
 import apigw.core.snapshot.CompiledUpstream;
 import apigw.core.snapshot.ResolvedTimeouts;
 import apigw.core.snapshot.RetryPolicy;
@@ -20,6 +21,7 @@ import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.http.HttpServerResponse;
 import io.vertx.core.http.HttpVersion;
 import io.vertx.core.http.RequestOptions;
+import io.vertx.core.net.NetSocket;
 import io.vertx.core.net.SocketAddress;
 import io.vertx.core.streams.ReadStream;
 import java.net.InetAddress;
@@ -42,6 +44,10 @@ import org.slf4j.LoggerFactory;
  * A failed attempt is retried only if the route's policy allows the method and the failure kind, the
  * retry budget has room, nothing was sent to the client yet, and — unless it was a connect failure,
  * where the request body is still unread — the request has no body.
+ *
+ * <p>A WebSocket handshake (ADR 0030) is one more kind of exchange: same attempts, breaker and retries up
+ * to the response head. A valid 101 hands both sockets to {@link WebSocketTunnels}; any other answer is
+ * proxied as an ordinary response.
  */
 final class ProxyCall {
 
@@ -75,8 +81,14 @@ final class ProxyCall {
     private boolean released;
     private boolean headersReceived;
     private TapStream tapped;
+    /** Null unless this is a WebSocket handshake; then with the connection's slot. */
+    private final WebSocketTunnels webSockets;
+    private final WebSocketLimits.Slot slot;
 
-    ProxyCall(Vertx vertx, TargetResolver resolver, UpstreamState state, ProxyExchange exchange, RetryBudget budget) {
+    ProxyCall(Vertx vertx, TargetResolver resolver, UpstreamState state, ProxyExchange exchange, RetryBudget budget,
+            WebSocketTunnels webSockets, WebSocketLimits.Slot slot) {
+        this.webSockets = webSockets;
+        this.slot = slot;
         this.vertx = vertx;
         this.resolver = resolver;
         this.state = state;
@@ -170,11 +182,17 @@ final class ProxyCall {
                 .setConnectTimeout(to.connectMs())
                 .setIdleTimeout(to.idleMs())
                 .setFollowRedirects(false);
+        if (webSockets != null) {
+            // Forwarded headers never carry an upgrade; this one is the gateway's own. The connection
+            // outlives the exchange, so the first-byte timer bounds the handshake instead of an idle timeout.
+            exchange.upstreamHeaders().set("connection", "Upgrade").set("upgrade", "websocket");
+            options.setIdleTimeout(0);
+        }
         if (address != null) {
             options.setServer(SocketAddress.inetSocketAddress(t.port(), address.getHostAddress()));
         }
         int thisAttempt = epoch;
-        state.client.request(options).onComplete(ar -> {
+        (webSockets == null ? state.client : state.webSocketClient()).request(options).onComplete(ar -> {
             if (epoch != thisAttempt) {
                 if (ar.succeeded()) {
                     ar.result().reset();
@@ -215,6 +233,15 @@ final class ProxyCall {
                 onResponse(rr.result());
             }
         });
+        if (webSockets != null) {
+            req.resume();
+            // Failures arrive through the response future, and later through the socket. Without a handler
+            // Vert.x logs every closed connection as an error.
+            current.exceptionHandler(e -> { });
+            current.connect();
+            awaitFirstByte(to, thisAttempt);
+            return;
+        }
         if (!hasBody) {
             // Nothing to stream: end the upstream request now (also what makes a later retry possible),
             // and let the paused server request deliver its end so keep-alive proceeds.
@@ -240,17 +267,28 @@ final class ProxyCall {
         if (!ok) {
             attemptFailed(Kind.RESET, cause);
         } else if (!headersReceived) {
-            firstByteTimer = vertx.setTimer(to.firstByteMs(), id -> {
-                firstByteTimer = -1;
-                if (epoch == thisAttempt) {
-                    attemptFailed(Kind.TIMEOUT, new TimeoutException("first-byte"));
-                }
-            });
+            awaitFirstByte(to, thisAttempt);
         }
+    }
+
+    private void awaitFirstByte(ResolvedTimeouts to, int thisAttempt) {
+        firstByteTimer = vertx.setTimer(to.firstByteMs(), id -> {
+            firstByteTimer = -1;
+            if (epoch == thisAttempt) {
+                attemptFailed(Kind.TIMEOUT, new TimeoutException("first-byte"));
+            }
+        });
     }
 
     private void onResponse(HttpClientResponse resp) {
         int status = resp.statusCode();
+        if (status == 101 && (webSockets == null || !WebSocketHandshake.accepted(exchange.request(),
+                exchange.upstreamHeaders(), resp.headers()))) {
+            // Not asked for, or not a valid answer: relaying it would let an upstream or client leave HTTP.
+            resp.exceptionHandler(e -> { });
+            attemptFailed(Kind.RESET, new IllegalStateException("invalid protocol switch"));
+            return;
+        }
         long elapsed = nowMs() - attemptStartMs;
         meters.attempt(AttemptOutcome.RESPONSE, status, System.nanoTime() - attemptStartNanos, attempt);
         if (trace != null) {
@@ -267,7 +305,58 @@ final class ProxyCall {
             scheduleRetry();
             return;
         }
-        respond(resp, status);
+        if (status == 101) {
+            switchProtocols(resp);
+        } else {
+            respond(resp, status);
+        }
+    }
+
+    /** Both ends agreed on WebSocket: answers 101 to the client and hands the two sockets over. */
+    private void switchProtocols(HttpClientResponse resp) {
+        MultiMap headers = Headers.forwardable(resp.headers(), Set.of());
+        if (!exchange.beginResponse(101, headers)) {
+            release();
+            return;
+        }
+        NetSocket upstreamSocket = resp.netSocket();
+        // The upstream may already be sending; nothing is read until the client side is ready.
+        upstreamSocket.pause();
+        HttpServerRequest req = exchange.request();
+        WebSocketHandshake.complete(req, exchange.upstreamHeaders(), headers);
+        req.response().headers().addAll(headers);
+        exchange.beginUpgrade();
+        req.toNetSocket().onComplete(ar -> {
+            if (ar.failed()) {
+                release();
+                exchange.upgradeFailed();
+                return;
+            }
+            Runnable released = handOver();
+            webSockets.open(exchange, ar.result(), upstreamSocket, released);
+        });
+    }
+
+    /**
+     * Ends this call without touching the connection. The target's in-flight count and the route's slot
+     * stay taken until the returned action runs, so least-request balancing sees open WebSockets.
+     */
+    private Runnable handOver() {
+        released = true;
+        attemptOpen = false;
+        epoch++;
+        cancelFirstByte();
+        cancelTimers();
+        if (trace != null) {
+            trace.attemptEnd();
+        }
+        int[] inflight = state.inflight;
+        int t = target;
+        WebSocketLimits.Slot s = slot;
+        return () -> {
+            inflight[t]--;
+            s.release();
+        };
     }
 
     private void respond(HttpClientResponse resp, int status) {
@@ -510,6 +599,13 @@ final class ProxyCall {
             tapped.abort();
         }
         endAttempt();
+        if (slot != null) {
+            slot.release();
+        }
+        cancelTimers();
+    }
+
+    private void cancelTimers() {
         if (totalTimer >= 0) {
             vertx.cancelTimer(totalTimer);
             totalTimer = -1;

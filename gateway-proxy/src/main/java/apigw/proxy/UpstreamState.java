@@ -17,9 +17,14 @@ final class UpstreamState implements Balancer.Availability {
 
     private static final Logger LOG = LoggerFactory.getLogger(UpstreamState.class);
     private static final long PANIC_LOG_INTERVAL_MS = 10_000;
+    /** WebSocket connections per target and event loop; the route's own limit normally applies first. */
+    static final int WEBSOCKET_POOL = 10_000;
 
     final CompiledUpstream definition;
     final HttpClientAgent client;
+    private final Vertx vertx;
+    /** Null until the first WebSocket handshake. */
+    private HttpClientAgent webSocketClient;
     final Balancer balancer;
     final int[] inflight;
     /** Null when the upstream has no circuit breaker. */
@@ -33,6 +38,7 @@ final class UpstreamState implements Balancer.Availability {
     private long lastPanicLogMs;
 
     UpstreamState(Vertx vertx, CompiledUpstream definition, HealthChecker health) {
+        this.vertx = vertx;
         this.definition = definition;
         this.balancer = Balancer.of(definition);
         this.inflight = new int[definition.targets().size()];
@@ -45,6 +51,18 @@ final class UpstreamState implements Balancer.Availability {
                 .setHttp2MaxSize(definition.pool().maxConnections())
                 .setMaxWaitQueueSize(definition.pool().maxPending());
         this.client = vertx.createHttpClient(UpstreamClients.options(definition), pool);
+    }
+
+    /**
+     * The client for WebSocket connections. They hold a pooled connection for as long as they are open, so
+     * they get a pool of their own and never starve ordinary requests.
+     */
+    HttpClientAgent webSocketClient() {
+        if (webSocketClient == null) {
+            webSocketClient = vertx.createHttpClient(UpstreamClients.webSocketOptions(definition), new PoolOptions()
+                    .setHttp1MaxSize(WEBSOCKET_POOL).setHttp2MaxSize(1).setMaxWaitQueueSize(0));
+        }
+        return webSocketClient;
     }
 
     /**
@@ -79,8 +97,11 @@ final class UpstreamState implements Balancer.Availability {
         return target != pickExclude && (gate == null || gate.available(target, pickNowMs));
     }
 
-    /** Lets in-flight requests on this pool finish (up to the grace), then closes its connections. */
+    /** Lets in-flight requests and WebSockets on this pool finish (up to the grace), then closes the rest. */
     void retire() {
         client.shutdown(30, TimeUnit.SECONDS);
+        if (webSocketClient != null) {
+            webSocketClient.shutdown(30, TimeUnit.SECONDS);
+        }
     }
 }

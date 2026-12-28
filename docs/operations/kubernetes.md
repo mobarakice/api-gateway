@@ -88,6 +88,8 @@ A gateway pod being replaced:
 2. SIGTERM makes `/readyz` fail at once, stops accepting connections, and drains in-flight requests for up to
    `GW_SHUTDOWN_GRACE_SECONDS` (25 s). HTTP/1.1 keep-alive connections are closed after their current response, and
    HTTP/2 gets GOAWAY.
+   Open WebSockets are closed at random times over the first 80 % of that period, so clients do not all
+   reconnect at once.
 3. `terminationGracePeriodSeconds: 45` covers both phases with margin.
 
 Rolling updates use `maxUnavailable: 0`, so capacity never drops below the replica count.

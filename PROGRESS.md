@@ -118,7 +118,7 @@ Not in M2 (planned later, per spec order):
 - Active and passive health checks, retries with budget, and circuit breaker (done in M5).
 - SSRF connect-time checks (M4).
 - gRPC trailers and `TE: trailers` passthrough (M5).
-- WebSocket upgrade proxying (M5).
+- WebSocket upgrade proxying (M5): done 2026-12-28, ADR 0030.
 - Consumer-scope plugin precedence (M4).
 - etcd as the config source (M3).
 
@@ -368,8 +368,8 @@ Notes:
 
 Not in M5 (planned later):
 - HMAC request signing (spec §9 "optional"): not done; it needs a replay cache. Revisit after M6.
-- WebSocket upgrade proxying and gRPC trailers / `TE: trailers` passthrough: still open, now M9
-  hardening.
+- WebSocket upgrade proxying: done 2026-12-28 (ADR 0030). gRPC trailers / `TE: trailers` passthrough: still open,
+  now M9 hardening.
 - Certificates from etcd (`certificates/`) and TLS hot reload: M6 (control-plane writer) and M9.
 - Redis-distributed token revocation: not done; revocation stays snapshot-local (etcd).
 - Redis TLS (`rediss://`) is implemented but no integration test covers it. Redis Cluster and
@@ -664,7 +664,7 @@ Not in M9:
   schema-validated only; the dev overlay drops the custom metric.
 - Ingress / Gateway API objects for the console and Admin API, cert-manager, and External Secrets: left to the platform.
   Secrets are referenced by name only.
-- WebSocket proxying and gRPC trailers passthrough (M5 note): not done in M9, still open.
+- WebSocket proxying (M5 note): not done in M9; done 2026-12-28 (ADR 0030). gRPC trailers passthrough: still open.
 
 ## Docs: deployment and user guides (2026-11-23)
 
@@ -901,6 +901,27 @@ Checks (2026-12-09; this host has no GraalVM toolchain, so Gradle ran in
 - Schemas (annotations only; the gateway enforces the same lists in code): the forbidden-header-name pattern in
   `headers.json` and `request-transform.json` used Java's `(?i)`, which made the console validator throw on those
   plugins. Now spelled with `[Aa]` classes; new test compiles every schema pattern as a JavaScript regex.
+
+## WebSocket proxying (2026-12-28; Linux x86_64, Oracle GraalVM 25.0.4)
+
+- Route block `websocket` (`maxConnections`), `websocketProtocol` on `jwt` and `key-auth`, byte relay after a valid
+  101, connections closed on token expiry, revocation, removed key or consumer, unpublished route and shutdown;
+  metrics, access-log line, console docs and tutorial. ADR 0030, ADR 0013 amendment, `docs/guides/websockets.md`.
+- `./gradlew build`: green (unit tests, Checkstyle, SpotBugs, dependency scan). One reasoned SpotBugs exclusion
+  added: `WebSocketTest` calls `System.gc()` to prove that open connections do not keep old snapshots in memory.
+- `nativeTest`, all seven modules: 270/270. `WebSocketHandshakeTest` (5) is JVM-only, its request stub is a dynamic
+  proxy; the same rules run natively in `WebSocketTest`.
+- Integration suites, gateway as a JVM process and as the native binary: 43/43 each, including the new `WebSocketIT`
+  (JWT and API key, Vert.x and JDK clients, 4 MB messages, connection limit, expiry, key removal, SIGTERM, no
+  credential in the log).
+- Console: `vitest` 151/151, `eslint`, `tsc`.
+- Docker Desktop on Linux: `ConfigWorkerIT.restoreFromSnapshotIsPickedUpByRunningGateways` needs a temp folder under
+  `/home` (`JAVA_TOOL_OPTIONS=-Djava.io.tmpdir=...`), because `/tmp` is not shared with the VM ("mounts denied").
+- Native images were built with a 4 GB builder heap in a container.
+- Not done: no throughput or per-connection memory benchmark was run, so ADR 0030 claims none. WebSocket over HTTP/2,
+  message size limits and per-message authorization are out of scope (ADR 0030).
+- BLOCKED: Playwright e2e was not run; it needs the full Compose stack with Keycloak and more memory than this host has
+  free. No e2e test covers the new route block; the form is covered by `schema.test.tsx`.
 
 ## Known blockers
 

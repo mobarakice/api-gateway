@@ -36,6 +36,13 @@ final class ProxyHarness {
     TargetResolver.Lookup lookup;
     /** Active health checker shared by the gateway's event loops; created by {@link #startGateway}. */
     HealthChecker health;
+    /** WebSocket settings and observations; set the idle limit before {@link #startGateway}. */
+    java.time.Duration webSocketIdle = WebSocketTunnels.IDLE;
+    final WebSocketLimits webSocketLimits = new WebSocketLimits();
+    final AtomicInteger webSocketsClosed = new AtomicInteger();
+    apigw.core.observe.RequestTelemetry telemetry = apigw.core.observe.RequestTelemetry.NONE;
+    String deployment;
+    java.time.Duration shutdownGrace = java.time.Duration.ofMillis(500);
     private final Map<String, AtomicInteger> flaky = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** An echo upstream. Paths: /status/{code}, .../slow/{ms}, /bytes/{n}, anything else echoes. */
@@ -138,24 +145,27 @@ final class ProxyHarness {
     /** Starts the gateway front end on one event loop. */
     void startGateway(HttpServerOptions options) throws Exception {
         int[] port = new int[1];
-        await(vertx.deployVerticle(new VerticleBase() {
+        deployment = await(vertx.deployVerticle(new VerticleBase() {
             private HttpForwarder forwarder;
+            private HttpServer server;
 
             @Override
             public Future<?> start() {
                 TargetResolver resolver = lookup == null ? new TargetResolver(vertx)
                         : new TargetResolver(vertx, lookup);
                 health = new HealthChecker(vertx, resolver);
-                forwarder = new HttpForwarder(vertx, resolver, health);
-                return vertx.createHttpServer(options.setHost("127.0.0.1").setPort(0))
-                        .requestHandler(new Pipeline(holder, forwarder)).listen()
+                forwarder = new HttpForwarder(vertx, resolver, health, webSocketLimits, new WebSocketTunnels(vertx,
+                        holder, s -> webSocketsClosed.incrementAndGet(), webSocketIdle));
+                server = vertx.createHttpServer(options.setHost("127.0.0.1").setPort(0))
+                        .requestHandler(new Pipeline(holder, forwarder, telemetry));
+                return server.listen()
                         .onSuccess(s -> port[0] = s.actualPort());
             }
 
             @Override
             public Future<?> stop() {
-                forwarder.close();
-                return Future.succeededFuture();
+                // As TrafficVerticle does.
+                return server.shutdown(shutdownGrace).onComplete(v -> forwarder.close());
             }
         }));
         gatewayPort = port[0];

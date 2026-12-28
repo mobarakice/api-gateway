@@ -19,6 +19,7 @@ import java.util.Map;
  *                     that tenant and needs an authentication plugin (ADR 0016)
  * @param enabled      false = unpublished: validated and compiled like any route, but not in the router,
  *                     so it serves nothing (ADR 0029)
+ * @param websocket    null = WebSocket handshakes are not proxied (ADR 0030)
  */
 public record Route(
         String id,
@@ -35,7 +36,8 @@ public record Route(
         boolean preserveHost,
         Retries retries,
         String tenantId,
-        boolean enabled) {
+        boolean enabled,
+        WebSocketPolicy websocket) {
 
     public Route {
         hosts = List.copyOf(hosts);

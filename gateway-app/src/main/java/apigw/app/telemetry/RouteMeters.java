@@ -2,6 +2,7 @@ package apigw.app.telemetry;
 
 import apigw.core.observe.AttemptOutcome;
 import apigw.core.observe.RouteTelemetry;
+import apigw.core.observe.WebSocketTelemetry.CloseReason;
 import apigw.observability.metrics.Buckets;
 import apigw.observability.metrics.Counter;
 import apigw.observability.metrics.Histogram;
@@ -17,6 +18,9 @@ final class RouteMeters implements RouteTelemetry {
     static final String REQUESTS = "gw_requests_total";
     static final String LOCAL = "gw_local_responses_total";
     static final String DURATION = "gw_request_duration_seconds";
+    static final String WS_REJECTED = "gw_websocket_rejected_total";
+    static final String WS_CLOSED = "gw_websocket_closed_total";
+    static final String WS_BYTES = "gw_websocket_bytes_total";
     static final String[] CODES = {"1xx", "2xx", "3xx", "4xx", "5xx", "401", "403", "404", "408", "413", "429",
         "499", "502", "503", "504"};
 
@@ -33,6 +37,27 @@ final class RouteMeters implements RouteTelemetry {
         this.upstream = upstream;
         this.duration = registry.histogram(DURATION, "Request duration from arrival to the last response byte.",
                 Buckets.LATENCY, "route", routeId);
+    }
+
+    // WebSocket meters are looked up per use, not cached: a route may lose its connections right after the
+    // publish that dropped its meters, and those closes must still show until the next publish. They are
+    // rare (per connection) or periodic (bytes, once a second), never per message.
+
+    @Override
+    public void webSocketRejected() {
+        registry.counter(WS_REJECTED, "WebSocket handshakes refused at the route's connection limit.", "route",
+                routeId).inc();
+    }
+
+    void webSocketClosed(CloseReason reason) {
+        registry.counter(WS_CLOSED, "WebSocket connections ended, by reason.", "route", routeId, "reason",
+                reason.label()).inc();
+    }
+
+    void webSocketBytes(long fromClient, long fromUpstream) {
+        String help = "Bytes relayed on WebSocket connections, by sender.";
+        registry.counter(WS_BYTES, help, "route", routeId, "from", "client").add(fromClient);
+        registry.counter(WS_BYTES, help, "route", routeId, "from", "upstream").add(fromUpstream);
     }
 
     static int slot(int status) {

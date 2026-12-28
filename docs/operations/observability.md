@@ -64,8 +64,24 @@ status class
 | `gw_upstream_attempts_total`   | counter   | `upstream`, `outcome` | One per attempt. `outcome` = status class, or `connect_error`, `reset`, `timeout`, `pool_full`, `denied` (SSRF), `circuit_open` |
 | `gw_upstream_response_seconds` | histogram | `upstream`            | Attempt start to response headers                                                                                               |
 | `gw_upstream_retries_total`    | counter   | `upstream`            | Attempts after the first (ADR 0017)                                                                                             |
-| `gw_upstream_inflight`         | gauge     | `upstream`            | Requests currently using the pool (pool usage)                                                                                  |
+| `gw_upstream_inflight`         | gauge     | `upstream`            | Requests currently using the pool, plus open WebSockets (which have their own pool)                                             |
 | `gw_upstream_breakers_open`    | gauge     | `upstream`            | Targets whose circuit breaker is open or half-open                                                                              |
+
+### WebSockets (gateway)
+
+Only for routes with [`websocket`](../config/route.md#websockets). The handshake itself is a normal request:
+`gw_requests_total{code="1xx"}` when the connection opened, and the refusal's status otherwise. Its duration ends at the
+handshake.
+
+| Metric                        | Type    | Labels            | Meaning                                                                                                   |
+|-------------------------------|---------|-------------------|-----------------------------------------------------------------------------------------------------------|
+| `gw_websocket_connections`    | gauge   | `route`           | Open connections. Compare with the route's `websocket.maxConnections`                                      |
+| `gw_websocket_rejected_total` | counter | `route`           | Handshakes refused with 503 because the route was at `maxConnections`                                     |
+| `gw_websocket_closed_total`   | counter | `route`, `reason` | Closed connections. `reason`: see below                                                                   |
+| `gw_websocket_bytes_total`    | counter | `route`, `from`   | Bytes relayed, `from` = `client` or `upstream`. Counted while the connection is open, about once a second |
+
+`reason` is who or what ended the connection: `client`, `upstream`, `idle` (no data for 58 s), `expired` (token),
+`revoked` (token, key or consumer), `route` (unpublished, deleted or changed) or `shutdown`.
 
 ### Plugins and caches (gateway)
 
@@ -124,6 +140,10 @@ Fields:
 `requestId`, `traceId` (present when a trace context exists), `routeId`, `serviceId`, `upstreamId`, `consumerId`,
 `tenantId`, `method`, `protocol`,
 `status`, `source` (`upstream` or `gateway`), `bytesSent` and `durationMs`.
+A WebSocket has its normal line (`status` 101) when it opens. With `GW_ACCESS_LOG=all` it has a second one when it ends,
+`"msg":"websocket closed"`, with
+`requestId` (the same as the first), `traceId`, `routeId`, `consumerId`, `tenantId`, `reason`, `bytesReceived`, `bytesSent`
+and `durationMs`.
 Paths, query strings, headers, bodies, tokens and client IPs are never logged.
 
 ## Tracing

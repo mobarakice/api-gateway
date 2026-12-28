@@ -41,7 +41,8 @@ final class TrafficVerticle extends VerticleBase {
 
     @Override
     public Future<?> start() {
-        forwarder = new HttpForwarder(vertx, upstreams.resolver(), upstreams.health());
+        forwarder = new HttpForwarder(vertx, upstreams.resolver(), upstreams.health(), snapshots,
+                upstreams.webSockets(), connections::webSocketClosed);
         upstreams.forwarders().add(forwarder);
         Pipeline handler = new Pipeline(snapshots, forwarder, observability.requests());
         HttpServer plain = vertx.createHttpServer(baseOptions(config.httpPort())
@@ -79,7 +80,8 @@ final class TrafficVerticle extends VerticleBase {
         Duration grace = config.shutdownGrace();
         List<Future<Void>> closing = new ArrayList<>(servers.size());
         for (HttpServer server : servers) {
-            // Stops accepting, lets in-flight requests finish up to the grace period, then closes.
+            // Stops accepting, lets in-flight requests finish up to the grace period, then closes. Open
+            // WebSockets are told and close at random times within it (WebSocketTunnel).
             closing.add(server.shutdown(grace));
         }
         return Future.all(closing).onComplete(ignored -> {

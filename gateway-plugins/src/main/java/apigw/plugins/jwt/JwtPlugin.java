@@ -2,17 +2,22 @@ package apigw.plugins.jwt;
 
 import apigw.core.auth.Attributes;
 import apigw.core.auth.CompiledConsumer;
+import apigw.core.auth.ConnectionGrant;
 import apigw.core.auth.Principal;
+import apigw.core.auth.SecurityIndex;
 import apigw.core.plugin.Exchange;
 import apigw.core.plugin.Outcome;
 import apigw.core.plugin.RequestPlugin;
+import apigw.plugins.support.WebSocketCredentials;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.vertx.core.Context;
 import io.vertx.core.Vertx;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +33,10 @@ final class JwtPlugin implements RequestPlugin {
     private static final String CHALLENGE = "Bearer realm=\"gateway\"";
     private static final String INVALID = "Bearer realm=\"gateway\", error=\"invalid_token\"";
 
+    private static final String PROTOCOL_PREFIX = "bearer.";
+    /** Year 9999: keeps a far-future expiry from overflowing when converted to milliseconds. */
+    private static final long LATEST_EXPIRY = 253_402_300_799L;
+
     /** Issuer rules plus how to build the principal from its claims. */
     record IssuerRuntime(JwtVerifier.Issuer verifierIssuer, OidcKeySources.Source remote, String tenantClaim,
             String rolesClaim, String consumerClaim, boolean requireConsumer) {
@@ -38,10 +47,11 @@ final class JwtPlugin implements RequestPlugin {
     private final String header;
     private final boolean optional;
     private final boolean forwardToken;
+    private final boolean websocketProtocol;
     private final Clock clock;
 
     JwtPlugin(List<IssuerRuntime> issuers, JwtVerifier verifier, String header, boolean optional,
-            boolean forwardToken, Clock clock) {
+            boolean forwardToken, boolean websocketProtocol, Clock clock) {
         java.util.Map<String, IssuerRuntime> m = new java.util.HashMap<>();
         issuers.forEach(i -> m.put(i.verifierIssuer().issuer(), i));
         this.issuers = java.util.Map.copyOf(m);
@@ -49,16 +59,20 @@ final class JwtPlugin implements RequestPlugin {
         this.header = header;
         this.optional = optional;
         this.forwardToken = forwardToken;
+        this.websocketProtocol = websocketProtocol;
         this.clock = clock;
     }
 
     @Override
     public Outcome onRequest(Exchange ex) {
+        // Taken out even when another plugin already authenticated: the upstream must not see it.
+        String fromProtocol = websocketProtocol && ex.webSocket() ? WebSocketCredentials.take(ex, PROTOCOL_PREFIX)
+                : null;
         if (ex.principal() != null) {
             return Outcome.CONTINUE;
         }
         String value = ex.request().headers().get(header);
-        String token = bearer(value);
+        String token = value == null && fromProtocol != null ? fromProtocol : bearer(value);
         if (token == null) {
             if (value == null && optional) {
                 return Outcome.CONTINUE;
@@ -76,7 +90,7 @@ final class JwtPlugin implements RequestPlugin {
             rt.remote().refreshForUnknownKey().onComplete(ar -> loop.runOnContext(v -> {
                 JwtVerifier.Result again = verifier.verify(token, clock.instant(), (jti, iss, now) ->
                         ex.snapshot().security().isRevoked(jti, iss, now));
-                Outcome o = again instanceof JwtVerifier.Valid valid ? accept(ex, valid)
+                Outcome o = again instanceof JwtVerifier.Valid valid ? accept(ex, valid, value == null ? token : null)
                         : reject(ex, again instanceof JwtVerifier.Invalid inv ? inv.reason()
                                 : JwtVerifier.Reason.UNKNOWN_KEY);
                 if (o == Outcome.CONTINUE) {
@@ -86,12 +100,29 @@ final class JwtPlugin implements RequestPlugin {
             return Outcome.PENDING;
         }
         if (r instanceof JwtVerifier.Valid v) {
-            return accept(ex, v);
+            return accept(ex, v, value == null ? token : null);
         }
         return reject(ex, ((JwtVerifier.Invalid) r).reason());
     }
 
-    private Outcome accept(Exchange ex, JwtVerifier.Valid v) {
+    /** An open connection's token: allowed until it expires, is revoked, or its consumer is gone or moved. */
+    private record TokenGrant(long expiresAtMillis, String jti, String issuer, String consumerId, String tenantId)
+            implements ConnectionGrant {
+        @Override
+        public boolean holds(SecurityIndex current, Instant now) {
+            if (jti != null && current.isRevoked(jti, issuer, now)) {
+                return false;
+            }
+            if (consumerId == null) {
+                return true;
+            }
+            CompiledConsumer c = current.consumers().get(consumerId);
+            return c != null && Objects.equals(c.tenantId(), tenantId);
+        }
+    }
+
+    /** @param fromProtocol the token when it came as a WebSocket subprotocol, else null */
+    private Outcome accept(Exchange ex, JwtVerifier.Valid v, String fromProtocol) {
         IssuerRuntime rt = issuers.get(v.issuer().issuer());
         JsonNode claims = v.claims();
         CompiledConsumer consumer = null;
@@ -138,6 +169,14 @@ final class JwtPlugin implements RequestPlugin {
         Outcome o = ex.authenticate(p);
         if (o == Outcome.CONTINUE && !forwardToken) {
             ex.upstreamHeaders().remove(header);
+        } else if (o == Outcome.CONTINUE && fromProtocol != null) {
+            ex.upstreamHeaders().set(header, "Bearer " + fromProtocol);
+        }
+        if (o == Outcome.CONTINUE && ex.webSocket()) {
+            JsonNode jti = claims.get("jti");
+            ex.connectionGrant(new TokenGrant((Math.min(v.validUntil(), LATEST_EXPIRY) + 1) * 1000,
+                    jti != null && jti.isTextual() ? jti.textValue() : null, v.issuer().issuer(),
+                    consumer == null ? null : consumer.id(), consumer == null ? null : consumer.tenantId()));
         }
         return o;
     }

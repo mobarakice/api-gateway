@@ -1,5 +1,6 @@
 package apigw.plugins.keyauth;
 
+import apigw.core.auth.ConnectionGrant;
 import apigw.core.auth.Principal;
 import apigw.core.auth.SecurityIndex;
 import apigw.core.plugin.Exchange;
@@ -13,10 +14,14 @@ import apigw.core.plugin.RequestPlugin;
 import apigw.model.ApiKeyHash;
 import apigw.model.ConfigError;
 import apigw.plugins.support.Configs;
+import apigw.plugins.support.WebSocketCredentials;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,31 +69,41 @@ public final class KeyAuthPluginFactory implements PluginFactory {
     @Override
     public Plugin create(JsonNode config, PluginContext context) throws PluginConfigException {
         List<ConfigError> errors = new ArrayList<>();
-        Configs.known(config, "", Set.of("header", "optional", "hideCredentials"), errors);
+        Configs.known(config, "", Set.of("header", "optional", "hideCredentials", "websocketProtocol"), errors);
         String header = Configs.string(config, "", "header", "x-api-key", errors).toLowerCase(Locale.ROOT);
         if (!header.matches("[!#$%&'*+.^_`|~0-9a-z-]{1,128}")) {
             errors.add(new ConfigError("header", "not a valid header name"));
         }
         boolean optional = Configs.bool(config, "", "optional", false, errors);
         boolean hide = Configs.bool(config, "", "hideCredentials", true, errors);
+        boolean protocol = Configs.bool(config, "", "websocketProtocol", false, errors);
         if (!errors.isEmpty()) {
             throw new PluginConfigException(errors);
         }
-        return new KeyAuth(header, optional, hide);
+        return new KeyAuth(header, optional, hide, protocol);
     }
 
     /** The compiled instance. */
-    record KeyAuth(String header, boolean optional, boolean hideCredentials) implements RequestPlugin {
+    record KeyAuth(String header, boolean optional, boolean hideCredentials, boolean websocketProtocol)
+            implements RequestPlugin {
 
         private static final Logger LOG = LoggerFactory.getLogger(KeyAuth.class);
         private static final String CHALLENGE = "ApiKey realm=\"gateway\"";
+        private static final String PROTOCOL_PREFIX = "apikey.";
 
         @Override
         public Outcome onRequest(Exchange ex) {
+            // Taken out even when another plugin already authenticated: the upstream must not see it.
+            String fromProtocol = websocketProtocol && ex.webSocket()
+                    ? WebSocketCredentials.take(ex, PROTOCOL_PREFIX) : null;
             if (ex.principal() != null) {
                 return Outcome.CONTINUE;
             }
             String presented = ex.request().headers().get(header);
+            boolean usedProtocol = presented == null && fromProtocol != null;
+            if (usedProtocol) {
+                presented = fromProtocol;
+            }
             if (presented == null) {
                 return optional ? Outcome.CONTINUE : ex.respond(401, "Unauthorized", "WWW-Authenticate", CHALLENGE);
             }
@@ -105,8 +120,45 @@ public final class KeyAuthPluginFactory implements PluginFactory {
             }
             if (hideCredentials) {
                 ex.upstreamHeaders().remove(header);
+            } else if (usedProtocol) {
+                ex.upstreamHeaders().set(header, presented);
             }
-            return ex.authenticate(Principal.of(key.consumer(), "key-auth", key.credentialId()));
+            Outcome o = ex.authenticate(Principal.of(key.consumer(), "key-auth", key.credentialId()));
+            if (o == Outcome.CONTINUE && ex.webSocket()) {
+                ex.connectionGrant(new KeyGrant(presented.substring(0, dot), key.credentialId(), key.digest(),
+                        key.consumer().id(), key.consumer().tenantId()));
+            }
+            return o;
+        }
+    }
+
+    /** An open connection's key: allowed while the same key (not a new secret under its ID) still exists. */
+    private static final class KeyGrant implements ConnectionGrant {
+        private final String keyId;
+        private final String credentialId;
+        private final byte[] digest;
+        private final String consumerId;
+        private final String tenantId;
+
+        KeyGrant(String keyId, String credentialId, byte[] digest, String consumerId, String tenantId) {
+            this.keyId = keyId;
+            this.credentialId = credentialId;
+            this.digest = digest;
+            this.consumerId = consumerId;
+            this.tenantId = tenantId;
+        }
+
+        @Override
+        public long expiresAtMillis() {
+            return Long.MAX_VALUE;
+        }
+
+        @Override
+        public boolean holds(SecurityIndex current, Instant now) {
+            SecurityIndex.ApiKey key = current.apiKeys().get(keyId);
+            return key != null && key.consumer() != null && key.credentialId().equals(credentialId)
+                    && MessageDigest.isEqual(key.digest(), digest) && key.consumer().id().equals(consumerId)
+                    && Objects.equals(key.consumer().tenantId(), tenantId);
         }
     }
 }

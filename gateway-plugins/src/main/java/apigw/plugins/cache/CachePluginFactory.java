@@ -143,7 +143,8 @@ public final class CachePluginFactory implements PluginFactory {
         public Outcome onRequest(Exchange exchange) {
             var req = exchange.request();
             HttpMethod m = req.method();
-            if (m != HttpMethod.GET && m != HttpMethod.HEAD) {
+            if (m != HttpMethod.GET && m != HttpMethod.HEAD || exchange.webSocket()) {
+                // A WebSocket handshake is a GET, but its answer is a connection, not a response.
                 return Outcome.CONTINUE;
             }
             String reqCc = req.getHeader("cache-control");

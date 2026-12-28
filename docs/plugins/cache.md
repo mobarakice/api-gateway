@@ -47,6 +47,7 @@ L1 size is process-wide: `GW_CACHE_MAX_BYTES`.
   a `Vary` header not listed in `vary`.
 - Request `no-store` bypasses; `no-cache` or `max-age=0` refetches.
 - Requests with a principal or `Authorization` bypass unless `cacheAuthenticated` and authenticated.
+- WebSocket handshakes are never cached or answered from the cache.
 - Concurrent misses wait for one upstream request.
 - `x-cache`: `HIT`, `MISS`, `STALE`, `EXPIRED` (this request refreshes a stale entry), `BYPASS`.
 - A hit is answered by the gateway: nothing is proxied and later plugins do not run on the request.

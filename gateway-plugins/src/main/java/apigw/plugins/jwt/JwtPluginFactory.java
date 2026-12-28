@@ -61,12 +61,13 @@ public final class JwtPluginFactory implements PluginFactory {
     public Plugin create(JsonNode config, PluginContext context) throws PluginConfigException {
         List<ConfigError> errors = new ArrayList<>();
         Configs.known(config, "", Set.of("issuers", "header", "clockSkewSeconds", "maxTokenBytes", "optional",
-                "forwardToken"), errors);
+                "forwardToken", "websocketProtocol"), errors);
         String header = Configs.string(config, "", "header", "authorization", errors).toLowerCase(Locale.ROOT);
         int skew = Configs.integer(config, "", "clockSkewSeconds", 60, 0, 300, errors);
         int maxBytes = Configs.integer(config, "", "maxTokenBytes", 8192, 512, 65_536, errors);
         boolean optional = Configs.bool(config, "", "optional", false, errors);
         boolean forward = Configs.bool(config, "", "forwardToken", true, errors);
+        boolean protocol = Configs.bool(config, "", "websocketProtocol", false, errors);
         JsonNode list = config.get("issuers");
         List<JwtPlugin.IssuerRuntime> issuers = new ArrayList<>();
         if (list == null || !list.isArray() || list.isEmpty()) {
@@ -86,7 +87,8 @@ public final class JwtPluginFactory implements PluginFactory {
             throw new PluginConfigException(errors);
         }
         return new JwtPlugin(issuers, new JwtVerifier(issuers.stream().map(JwtPlugin.IssuerRuntime::verifierIssuer)
-                .toList(), skew, maxBytes), header, optional, forward, context.clock());
+                .toList(), skew, maxBytes), header, optional, forward, protocol,
+                context.clock());
     }
 
     private static JwtPlugin.IssuerRuntime issuer(JsonNode n, String p, PluginContext ctx, List<ConfigError> errors) {

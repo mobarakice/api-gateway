@@ -36,6 +36,8 @@ Chain: **route** → [service](service.md) → [upstream](upstream.md).
 | `retries` | object | inherited | Replaces the service's [retries](service.md#retries) as a whole |
 | `plugins` | object[] | none | [Plugins](../plugins/README.md); override service and global ones by name |
 | `preserveHost` | boolean | `false` | Send the client's `Host` upstream instead of the target's |
+| `websocket` | object | off | Present = WebSocket handshakes are allowed ([below](#websockets)) |
+| `websocket.maxConnections` | integer | `1000` | 1–100000. Open WebSockets of this route on one gateway; more get 503 |
 | `enabled` | boolean | `true` | `false` = unpublished: kept and validated, but not served ([below](#unpublished-routes)) |
 | `tenantId` | string | none | Only this tenant's principals; needs an auth plugin |
 
@@ -48,6 +50,26 @@ it was. An unpublished route may have exactly the same conditions as a published
 can be staged dark. The console's **Publish** and **Unpublish** buttons stage this field (ADR 0029);
 like every edit it reaches the gateways only when its change set is published. `gw_snapshot_routes`
 counts published routes only.
+
+## WebSockets
+
+A **WebSocket** is one long-lived connection that carries messages both ways. `"websocket": {}` allows them on the
+route; without it a handshake (the request that opens one) reaches the upstream as a plain GET. Normal requests on the
+route work as before. If `methods` is set it must include `GET`.
+
+- The route's plugins run once, on the handshake: a bad credential gets 401, 403 or 429 and nothing is opened.
+  `authz` and `rate-limit` do not see single messages.
+- The connection is relayed only after the upstream accepts with a valid `101`. Any other answer goes back as a
+  normal response.
+- `timeouts.connectMs` and `timeouts.firstByteMs` apply to the handshake. `idleMs` and `totalMs` do not apply to an
+  open connection.
+- The gateway closes a connection when nothing was sent either way for 58 s, when its token expires or is revoked,
+  when its API key or consumer is removed, and when the route is unpublished, deleted, moved to another tenant or loses
+  `websocket`. Clients see close code 1006 (closed without a reason).
+- HTTP/1.1 only (`ws://`, or `wss://` over TLS). There is no message size limit.
+
+How to connect, also from a browser: [WebSocket guide](../guides/websockets.md). Reasons:
+[ADR 0030](../adr/0030-websocket-proxying.md).
 
 ## Path matching
 

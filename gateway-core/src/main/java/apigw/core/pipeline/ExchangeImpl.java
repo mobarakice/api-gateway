@@ -1,8 +1,10 @@
 package apigw.core.pipeline;
 
+import apigw.core.auth.ConnectionGrant;
 import apigw.core.auth.Principal;
 import apigw.core.observe.RequestTelemetry;
 import apigw.core.observe.Trace;
+import apigw.core.observe.WebSocketTelemetry;
 import apigw.core.plugin.LogPlugin;
 import apigw.core.plugin.Plugin;
 import apigw.core.plugin.Outcome;
@@ -53,6 +55,8 @@ final class ExchangeImpl implements ProxyExchange {
     private long bodyLimit = -1;
     /** Headers plugins asked to add to the response; null until the first one. */
     private MultiMap extraResponseHeaders;
+    private boolean webSocket;
+    private ConnectionGrant connectionGrant;
 
     ExchangeImpl(HttpServerRequest request, Snapshot snapshot, CompiledRoute route, int[] params,
             Forwarder forwarder, String requestId, String host, long startNanos, RequestTelemetry telemetry,
@@ -132,6 +136,61 @@ final class ExchangeImpl implements ProxyExchange {
             b.append(";host=\"").append(host).append('"');
         }
         return b.toString();
+    }
+
+    /**
+     * Runs the exchange as a WebSocket handshake: the same plugin chain, then the forwarder switches
+     * protocols instead of streaming a response. A malformed handshake is refused before any plugin.
+     */
+    void runWebSocket() {
+        int invalid = WebSocketHandshake.check(request);
+        if (invalid == 426) {
+            respond(426, Problems.title(426), WebSocketHandshake.VERSION, "13");
+        } else if (invalid != 0) {
+            respond(invalid, Problems.title(invalid));
+        } else {
+            webSocket = true;
+            run();
+        }
+    }
+
+    @Override
+    public boolean webSocket() {
+        return webSocket;
+    }
+
+    @Override
+    public void connectionGrant(ConnectionGrant grant) {
+        connectionGrant = grant;
+    }
+
+    @Override
+    public ConnectionGrant connectionGrant() {
+        return connectionGrant;
+    }
+
+    @Override
+    public void beginUpgrade() {
+        // The response object outlives the exchange on an upgraded connection: without this it would keep
+        // the exchange, and through it the whole snapshot, in memory until the connection closes.
+        request.response().endHandler(null);
+        request.response().closeHandler(null);
+    }
+
+    @Override
+    public WebSocketTelemetry upgraded() {
+        WebSocketTelemetry connection = webSocketTelemetry();
+        finish();
+        return connection;
+    }
+
+    @Override
+    public void upgradeFailed() {
+        request.connection().close();
+        if (!finished) {
+            status = 499;
+            finish();
+        }
     }
 
     /** Runs the request chain from the current position, then forwards. */
@@ -505,6 +564,16 @@ final class ExchangeImpl implements ProxyExchange {
             plugin.onComplete(this, code, durationNanos);
         } catch (RuntimeException e) {
             pluginFailed(plugin, e);
+        }
+    }
+
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private WebSocketTelemetry webSocketTelemetry() {
+        try {
+            return telemetry.webSocket(this, trace);
+        } catch (RuntimeException e) {
+            LOG.error("telemetry failed route={} requestId={}", route.id(), requestId, e);
+            return WebSocketTelemetry.NONE;
         }
     }
 

@@ -8,6 +8,7 @@
   "properties": {
     "header": { "type": "string", "default": "x-api-key", "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$" },
     "optional": { "type": "boolean", "default": false },
-    "hideCredentials": { "type": "boolean", "default": true, "description": "Remove the key header before proxying." }
+    "hideCredentials": { "type": "boolean", "default": true, "description": "Remove the key header before proxying." },
+    "websocketProtocol": { "type": "boolean", "default": false, "description": "On WebSocket handshakes, also accept the key as an 'apikey.<key>' entry of Sec-WebSocket-Protocol (browsers cannot set headers). The entry never reaches the upstream." }
   }
 }
