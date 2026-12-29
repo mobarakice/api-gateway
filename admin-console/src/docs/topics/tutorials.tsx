@@ -7,9 +7,10 @@ export const TUTORIALS: DocTopic[] = [
   {
     id: 'first-api', title: 'Expose your first API', group: 'Tutorials',
     keywords: 'tutorial start quick upstream service route consumer api key publish beginner first',
-    summary: 'Put one backend behind the gateway and protect it with an API key (about 5 minutes).',
+    summary: 'Put one backend behind the gateway and protect it with an API key.',
+    minutes: 5, role: 'editor',
     intro: (
-      <p>You need the editor role. At the end, <code>GET /orders/42</code> on the gateway reaches
+      <p>At the end, <code>GET /orders/42</code> on the gateway reaches
         {' '}<code>orders.internal:8080</code> and needs an API key. Names such as <code>orders</code> are only examples.
         Read <Link to="/docs/concepts">How it fits together</Link> first if the words are new.</p>
     ),

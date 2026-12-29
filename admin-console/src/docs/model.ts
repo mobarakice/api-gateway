@@ -45,6 +45,10 @@ export interface DocTopic {
   keywords: string;
   /** One line for the overview page. */
   summary: string;
+  /** Tutorials: rough time to finish, in minutes. */
+  minutes?: number;
+  /** Tutorials: the console role the reader needs. */
+  role?: string;
   /** What it is. */
   intro: ReactNode;
   /** Which JSON Schema the fields and examples belong to. */

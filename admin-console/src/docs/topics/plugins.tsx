@@ -7,7 +7,7 @@ const ALGORITHMS = ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256
 
 export const PLUGINS_A: DocTopic[] = [
   {
-    id: 'plugins', title: 'Plugins: overview', group: 'Plugins',
+    id: 'plugins', title: 'Plugin overview', group: 'Plugins',
     keywords: 'plugin chain order precedence attach configref add',
     summary: 'What plugins are, where to attach them, and which one to pick.',
     intro: (
@@ -80,7 +80,7 @@ export const PLUGINS_A: DocTopic[] = [
       )).slice(0, 4),
       {
         title: 'Use it',
-        body: <p>On a route, service or consumer, add the plugin (see <Link to="/docs/plugins">Plugins: overview</Link>) and
+        body: <p>On a route, service or consumer, add the plugin (see <Link to="/docs/plugins">Plugin overview</Link>) and
           fill <strong>Shared config</strong> with the plugin config's name instead of the settings. Then publish.</p>,
       },
     ],
@@ -118,7 +118,7 @@ export const PLUGINS_A: DocTopic[] = [
     ],
   },
   {
-    id: 'jwt', title: 'jwt: sign in with tokens', group: 'Plugins', schema: { kind: 'plugin', name: 'jwt' },
+    id: 'jwt', title: 'JWT', group: 'Plugins', schema: { kind: 'plugin', name: 'jwt' },
     keywords: 'jwt bearer token oidc openid jwks issuer audience authentication login keycloak auth0 okta hmac',
     summary: 'Accept callers who bring a signed token from your login provider.',
     intro: (
@@ -177,7 +177,7 @@ export const PLUGINS_A: DocTopic[] = [
     after: <p>To block one token before it expires, see <Link to="/docs/revoked-tokens">Revoked tokens</Link>.</p>,
   },
   {
-    id: 'key-auth', title: 'key-auth: sign in with API keys', group: 'Plugins', schema: { kind: 'plugin', name: 'key-auth' },
+    id: 'key-auth', title: 'Key Auth', group: 'Plugins', schema: { kind: 'plugin', name: 'key-auth' },
     keywords: 'api key x-api-key authentication credential apikey secret header',
     summary: 'Accept callers who send a valid API key.',
     intro: (
@@ -208,7 +208,7 @@ export const PLUGINS_A: DocTopic[] = [
     ],
   },
   {
-    id: 'authz', title: 'authz: who may do what', group: 'Plugins', schema: { kind: 'plugin', name: 'authz' },
+    id: 'authz', title: 'AuthZ', group: 'Plugins', schema: { kind: 'plugin', name: 'authz' },
     keywords: 'authorization policy rbac abac role permission forbidden 403 allow deny',
     summary: 'Apply authorization policies to a route or service.',
     intro: (

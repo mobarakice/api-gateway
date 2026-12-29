@@ -303,24 +303,24 @@ test('docs have one page per topic, linked from the pages, and are accessible', 
   await expect(page.getByRole('link', { name: /How to configure/ })).toHaveCount(0);
   await page.getByRole('link', { name: 'Docs: Upstreams' }).click();
   await expect(page).toHaveURL(/\/docs\/upstreams$/);
-  await expect(page.getByRole('heading', { name: 'Upstreams', level: 2 })).toBeVisible();
-  await expect(page.getByRole('table', { name: 'Settings of Upstreams' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Upstreams', level: 1 })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Settings of Upstreams', exact: true })).toBeVisible();
   await expectAccessible(page, 'docs topic');
   // Other topics are one click away in the sidebar, and only the chosen one shows.
   await page.getByRole('navigation', { name: 'Topics' }).getByRole('link', { name: 'Routes' }).click();
-  await expect(page.getByRole('heading', { name: 'Routes', level: 2 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Upstreams', level: 2 })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Routes', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Upstreams', level: 1 })).toHaveCount(0);
   await page.getByLabel('Search the docs').fill('origin');
-  await expect(page.getByRole('navigation', { name: 'Topics' }).getByRole('link', { name: /^cors:/ })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Topics' }).getByRole('link', { name: 'CORS' })).toBeVisible();
   // A tutorial, the overview and a plugin from the catalog.
   await page.goto('/docs/tutorial-jwt');
-  await expect(page.getByRole('heading', { name: 'Protect an API with JWT and roles', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Protect an API with JWT and roles', level: 1 })).toBeVisible();
   await expectAccessible(page, 'docs tutorial');
   await page.goto('/docs');
   await expectAccessible(page, 'docs overview');
   await page.goto('/plugins');
   await page.getByRole('link', { name: 'Docs: jwt' }).click();
-  await expect(page.getByRole('heading', { name: /^jwt:/, level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'JWT', level: 1 })).toBeVisible();
   await page.goto('/docs#routes');
   await expect(page).toHaveURL(/\/docs\/routes$/);
 });

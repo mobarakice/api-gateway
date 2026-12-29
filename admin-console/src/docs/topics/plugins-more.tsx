@@ -6,7 +6,7 @@ const NAME_NOTE = 'A header name, such as x-request-source.';
 
 export const PLUGINS_B: DocTopic[] = [
   {
-    id: 'cors', title: 'cors: let web pages call the API', group: 'Plugins', schema: { kind: 'plugin', name: 'cors' },
+    id: 'cors', title: 'CORS', group: 'Plugins', schema: { kind: 'plugin', name: 'cors' },
     keywords: 'cors browser origin preflight allow origins credentials cross-origin options frontend',
     summary: 'Allow web pages from other sites to call your API.',
     intro: (
@@ -40,7 +40,7 @@ export const PLUGINS_B: DocTopic[] = [
     ],
   },
   {
-    id: 'ip-restriction', title: 'ip-restriction: allow or block addresses', group: 'Plugins',
+    id: 'ip-restriction', title: 'IP Restriction', group: 'Plugins',
     schema: { kind: 'plugin', name: 'ip-restriction' },
     keywords: 'ip address cidr allow deny whitelist blacklist network office vpn firewall',
     summary: 'Only let certain IP addresses in, or keep certain ones out.',
@@ -69,7 +69,7 @@ export const PLUGINS_B: DocTopic[] = [
     ],
   },
   {
-    id: 'uri-blocker', title: 'uri-blocker: block paths', group: 'Plugins', schema: { kind: 'plugin', name: 'uri-blocker' },
+    id: 'uri-blocker', title: 'URI Blocker', group: 'Plugins', schema: { kind: 'plugin', name: 'uri-blocker' },
     keywords: 'path url block deny regex pattern admin internal re2 refuse',
     summary: 'Refuse requests whose path matches a pattern.',
     intro: (
@@ -108,7 +108,7 @@ export const PLUGINS_B: DocTopic[] = [
     ],
   },
   {
-    id: 'header-blocker', title: 'header-blocker: block by header', group: 'Plugins',
+    id: 'header-blocker', title: 'Header Blocker', group: 'Plugins',
     schema: { kind: 'plugin', name: 'header-blocker' },
     keywords: 'header block user-agent bot scanner missing regex prefix values refuse',
     summary: 'Refuse requests when a header has a bad value, or is missing.',
@@ -148,7 +148,7 @@ export const PLUGINS_B: DocTopic[] = [
     ],
   },
   {
-    id: 'request-size-limit', title: 'request-size-limit: cap upload size', group: 'Plugins',
+    id: 'request-size-limit', title: 'Request Size Limit', group: 'Plugins',
     schema: { kind: 'plugin', name: 'request-size-limit' },
     keywords: 'body size upload limit 413 bytes payload large',
     summary: 'Set a smaller body size limit for one route.',
@@ -165,7 +165,7 @@ export const PLUGINS_B: DocTopic[] = [
     examples: [{ title: 'Up to 64 kilobytes', value: { maxBytes: 65536 } }],
   },
   {
-    id: 'request-transform', title: 'request-transform: rewrite the request', group: 'Plugins',
+    id: 'request-transform', title: 'Request Transform', group: 'Plugins',
     schema: { kind: 'plugin', name: 'request-transform' },
     keywords: 'rewrite path prefix strip add template regex query parameter rename header url',
     summary: 'Change the path, query parameters or header names before sending to your server.',
@@ -218,7 +218,7 @@ export const PLUGINS_B: DocTopic[] = [
     after: <p>To set, add or remove header <em>values</em>, use <Link to="/docs/headers">headers</Link>.</p>,
   },
   {
-    id: 'rate-limit', title: 'rate-limit: limit how often', group: 'Plugins', schema: { kind: 'plugin', name: 'rate-limit' },
+    id: 'rate-limit', title: 'Rate Limit', group: 'Plugins', schema: { kind: 'plugin', name: 'rate-limit' },
     keywords: 'rate limit throttle quota 429 redis global burst token bucket window abuse requests per second',
     summary: 'Allow only so many requests in a time window per caller.',
     intro: (
@@ -265,7 +265,7 @@ export const PLUGINS_B: DocTopic[] = [
     ],
   },
   {
-    id: 'cache', title: 'cache: answer repeat requests faster', group: 'Plugins', schema: { kind: 'plugin', name: 'cache' },
+    id: 'cache', title: 'Cache', group: 'Plugins', schema: { kind: 'plugin', name: 'cache' },
     keywords: 'cache caching ttl stale vary query redis l2 purge tag x-cache hit miss performance speed',
     summary: 'Keep copies of GET answers and reuse them.',
     intro: (
@@ -310,7 +310,7 @@ export const PLUGINS_B: DocTopic[] = [
     ],
   },
   {
-    id: 'headers', title: 'headers: add, set or remove headers', group: 'Plugins', schema: { kind: 'plugin', name: 'headers' },
+    id: 'headers', title: 'Headers', group: 'Plugins', schema: { kind: 'plugin', name: 'headers' },
     keywords: 'header add set remove response request security hsts server nosniff static',
     summary: 'Change request or answer headers with fixed values.',
     intro: (
